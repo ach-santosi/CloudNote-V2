@@ -15,6 +15,7 @@ https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/Debu
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/ErrorBoundary.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/ImportConfirmModal.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/MobileAccessoryBar.tsx
+https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/SearchReplaceModal.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/StatusBar.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/TabBar.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/Toolbar.tsx
@@ -57,6 +58,7 @@ https://github.com/ach-santosi/CloudNote/blob/main/src/components/DebugPanel.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/ErrorBoundary.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/ImportConfirmModal.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/MobileAccessoryBar.tsx
+https://github.com/ach-santosi/CloudNote/blob/main/src/components/SearchReplaceModal.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/StatusBar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/TabBar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/Toolbar.tsx
