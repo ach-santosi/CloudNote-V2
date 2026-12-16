@@ -19,7 +19,7 @@ jobs:
 
       - name: Buat daftar URL semua file
         run: |
-          REPO="ach-santosi/CloudNote"
+          REPO="ach-santosi/CloudNote-V2"
           BRANCH="main"
           {
             echo "=== RAW URLS (ISI KODE MENTAH) ==="
