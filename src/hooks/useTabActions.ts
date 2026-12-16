@@ -18,6 +18,8 @@ import {
   pickOpenFileHandle,
   pickSaveFileHandle,
   writeTextToHandle,
+  shareTextFile,
+  isWebShareSupported,
   type LocalFileHandle,
 } from '../utils/file';
 
@@ -303,7 +305,7 @@ export function useTabActions({
   const handleOpenFileDirect = useCallback(async () => {
     if (!isFileSystemAccessSupported()) {
       setImportNotice(
-        'Browser ini belum mendukung buka file langsung. Gunakan tombol Import.'
+        'Browser ini belum mendukung buka file langsung. Gunakan tombol Folder/Import.'
       );
       return;
     }
@@ -392,6 +394,18 @@ export function useTabActions({
 
       if (!handle) {
         if (!isFileSystemAccessSupported()) {
+          if (isWebShareSupported()) {
+            const result = await shareTextFile(current.title || 'note.txt', current.content);
+            if (result === 'shared') {
+              setImportNotice('File dibagikan / siap disimpan ke Files.');
+            } else if (result === 'unsupported') {
+              setImportNotice('Browser tidak mendukung bagikan file.');
+            } else if (result === 'error') {
+              setImportNotice('Gagal membagikan file.');
+            }
+            return;
+          }
+
           const blob = new Blob([current.content], {
             type: 'text/plain;charset=utf-8',
           });
@@ -401,9 +415,7 @@ export function useTabActions({
           a.download = current.title || 'note.txt';
           a.click();
           URL.revokeObjectURL(url);
-          setImportNotice(
-            'Browser belum mendukung simpan langsung; file diunduh.'
-          );
+          setImportNotice('Browser belum mendukung simpan langsung; file diunduh.');
           return;
         }
 
@@ -422,6 +434,28 @@ export function useTabActions({
       );
     }
   }, [activeTabId, syncDirectFileIds, tabsRef]);
+
+  const handleShareFile = useCallback(async () => {
+    const current =
+      tabsRef.current.find((t) => t.id === activeTabId) || tabsRef.current[0];
+    if (!current) return;
+
+    if (!isWebShareSupported()) {
+      setImportNotice('Browser ini tidak mendukung fitur bagikan file.');
+      return;
+    }
+
+    const result = await shareTextFile(current.title || 'note.txt', current.content);
+    if (result === 'shared') {
+      setImportNotice('File dibagikan / siap disimpan ke Files.');
+    } else if (result === 'cancelled') {
+      // pengguna membatalkan share sheet; jangan tampilkan error
+    } else if (result === 'unsupported') {
+      setImportNotice('Perangkat/browser tidak mendukung berbagi file.');
+    } else {
+      setImportNotice('Gagal membagikan file.');
+    }
+  }, [activeTabId, tabsRef]);
 
   const confirmImportReplace = useCallback(() => {
     if (!pendingImportReplace) return;
@@ -506,6 +540,7 @@ export function useTabActions({
     handleImportFile,
     handleOpenFileDirect,
     handleSaveDirect,
+    handleShareFile,
     directFileTabIds,
     pendingImportReplace,
     confirmImportReplace,
