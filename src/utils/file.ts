@@ -1,5 +1,45 @@
 import { MAX_FILE_SIZE } from '../lib/constants';
 
+export interface LocalFileWritable {
+  write: (data: BlobPart | string | Uint8Array) => Promise<void>;
+  close: () => Promise<void>;
+}
+
+export interface LocalFileHandle {
+  name: string;
+  getFile: () => Promise<File>;
+  createWritable: () => Promise<LocalFileWritable>;
+  queryPermission?: (descriptor: {
+    mode: 'read' | 'readwrite';
+  }) => Promise<'granted' | 'denied' | 'prompt'>;
+  requestPermission?: (descriptor: {
+    mode: 'read' | 'readwrite';
+  }) => Promise<'granted' | 'denied' | 'prompt'>;
+}
+
+interface OpenPickerOptions {
+  multiple?: boolean;
+  excludeAcceptAllOption?: boolean;
+  types?: Array<{
+    description?: string;
+    accept: Record<string, string[]>;
+  }>;
+}
+
+interface SavePickerOptions {
+  suggestedName?: string;
+  excludeAcceptAllOption?: boolean;
+  types?: Array<{
+    description?: string;
+    accept: Record<string, string[]>;
+  }>;
+}
+
+type WindowWithFilePicker = Window & {
+  showOpenFilePicker?: (options?: OpenPickerOptions) => Promise<LocalFileHandle[]>;
+  showSaveFilePicker?: (options?: SavePickerOptions) => Promise<LocalFileHandle>;
+};
+
 export const isLikelyBinary = (bytes: Uint8Array): boolean => {
   if (bytes.length >= 2) {
     const b0 = bytes[0];
@@ -32,4 +72,57 @@ export const isFileTooLarge = (file: File): boolean => {
     return true;
   }
   return false;
+};
+
+export const isFileSystemAccessSupported = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const w = window as WindowWithFilePicker;
+  return (
+    typeof w.showOpenFilePicker === 'function' &&
+    typeof w.showSaveFilePicker === 'function'
+  );
+};
+
+export const pickOpenFileHandle = async (): Promise<LocalFileHandle | null> => {
+  const w = window as WindowWithFilePicker;
+  if (!w.showOpenFilePicker) return null;
+  try {
+    const handles = await w.showOpenFilePicker({ multiple: false });
+    return handles[0] ?? null;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return null;
+    throw err;
+  }
+};
+
+export const pickSaveFileHandle = async (
+  suggestedName: string
+): Promise<LocalFileHandle | null> => {
+  const w = window as WindowWithFilePicker;
+  if (!w.showSaveFilePicker) return null;
+  try {
+    return await w.showSaveFilePicker({ suggestedName });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return null;
+    throw err;
+  }
+};
+
+export const writeTextToHandle = async (
+  handle: LocalFileHandle,
+  content: string
+): Promise<void> => {
+  if (handle.queryPermission) {
+    let perm = await handle.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted' && handle.requestPermission) {
+      perm = await handle.requestPermission({ mode: 'readwrite' });
+    }
+    if (perm !== 'granted') {
+      throw new Error('Izin tulis ke file ditolak oleh browser.');
+    }
+  }
+
+  const writable = await handle.createWritable();
+  await writable.write(content);
+  await writable.close();
 };
