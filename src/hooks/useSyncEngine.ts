@@ -20,7 +20,7 @@ interface UseSyncEngineParams {
   setUser: Dispatch<SetStateAction<User | null>>;
   tabs: NoteTab[];
   setTabs: Dispatch<SetStateAction<NoteTab[]>>;
-  setActiveTabId: Dispatch<SetStateAction<string>>;
+  setActiveTabId: (id: string) => void;
   tabsRef: { current: NoteTab[] };
   dirtyIdsRef: { current: Set<string> };
   mutateDirty: (fn: (s: Set<string>) => void) => void;
@@ -183,7 +183,6 @@ export function useSyncEngine({
         const cloudUpdatedAt = cloudRow.updated_at;
         const cloudDeletedAt = cloudRow.deleted_at ?? null;
 
-        // Tombstone-wins untuk tab lama, kecuali jika pengguna secara eksplisit memulihkan
         if (cloudDeletedAt && !isRestoring) {
           const deletedTime = new Date(cloudDeletedAt).getTime();
           const localTime = new Date(tabToSave.updated_at).getTime();
@@ -236,7 +235,6 @@ export function useSyncEngine({
           return 'deleted-remote';
         }
 
-        // Jika sedang restore, langsung upsert tanpa konflik
         if (!isRestoring) {
           const remoteChangedSinceMeta =
             Boolean(prevMeta) && prevMeta.updated_at !== cloudUpdatedAt;
@@ -354,7 +352,6 @@ export function useSyncEngine({
 
         setSyncStatus('syncing');
 
-        // 0) Hapus permanen antrean
         for (const id of Array.from(pendingHardDeletesRef.current)) {
           const { error } = await client
             .from('notes')
@@ -369,7 +366,6 @@ export function useSyncEngine({
           mutatePendingHardDeletes((s) => s.delete(id));
         }
 
-        // 1) Soft delete antrean hapus
         for (const id of Array.from(pendingDeletesRef.current)) {
           const nowIso = new Date().toISOString();
           const { error } = await client
@@ -391,7 +387,6 @@ export function useSyncEngine({
           );
         }
 
-        // 2) Simpan semua dirty tabs
         const dirtyTabs = tabsRef.current.filter((t) => dirtyIdsRef.current.has(t.id));
         for (const t of dirtyTabs) {
           if (pendingDeletesRef.current.has(t.id)) {
@@ -565,7 +560,6 @@ export function useSyncEngine({
                 return;
               }
 
-              // Tab aktif / dipulihkan dari perangkat lain
               removeFromTrash(incoming.id);
 
               if (pendingDeletesRef.current.has(incoming.id)) return;
@@ -710,11 +704,9 @@ export function useSyncEngine({
         const cloudTrashed = cloudTrashedById.get(t.id);
         if (cloudTrashed) {
           if (restoringIdsRef.current.has(t.id)) {
-            // Restore lokal disengaja -> lokal menang
             merged.push({ ...t, deleted_at: null });
             mutateDirty((s) => s.add(t.id));
           } else {
-            // Tombstone menang
             const deletedTime = new Date(cloudTrashed.deleted_at || '').getTime();
             const localTime = new Date(t.updated_at).getTime();
             if (localTime > deletedTime) {
@@ -777,7 +769,6 @@ export function useSyncEngine({
       tabsRef.current = finalTabs;
       setTabs(finalTabs);
 
-      // Gabungkan Tempat Sampah
       const trashedMap = new Map<string, NoteTab>();
 
       for (const localTrash of trashedTabsRef.current) {
