@@ -1,10 +1,22 @@
-import { useCallback, type Dispatch, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import type { User } from '@supabase/supabase-js';
 import type { NoteTab, LanguageId, SyncStatus } from '../types';
 import { generateId } from '../utils/id';
 import { detectLanguageFromFilename } from '../utils/languages';
 import { createNewTab, nextTabPosition } from '../utils/tabs';
 import { isLikelyBinary, decodeFileBytes, isFileTooLarge } from '../utils/file';
+
+interface PendingImportReplace {
+  existingId: string;
+  title: string;
+  content: string;
+  language: LanguageId;
+}
 
 interface UseTabActionsParams {
   activeTab: NoteTab | undefined;
@@ -39,6 +51,12 @@ export function useTabActions({
   clearSaveTimer,
   setSyncStatus,
 }: UseTabActionsParams) {
+  const [pendingImportReplace, setPendingImportReplace] =
+    useState<PendingImportReplace | null>(null);
+  const [importNotice, setImportNotice] = useState<string>('');
+
+  const clearImportNotice = useCallback(() => setImportNotice(''), []);
+
   const handleContentChange = useCallback(
     (value: string) => {
       if (!activeTab) return;
@@ -187,14 +205,14 @@ export function useTabActions({
       if (isFileTooLarge(file)) return;
 
       const reader = new FileReader();
-      reader.onerror = () => alert(`Gagal membaca file: ${file.name}`);
+      reader.onerror = () => setImportNotice(`Gagal membaca file: ${file.name}`);
 
       reader.onload = (e) => {
         const buffer = (e.target?.result as ArrayBuffer) || new ArrayBuffer(0);
         const bytes = new Uint8Array(buffer);
 
         if (isLikelyBinary(bytes)) {
-          const ok = confirm(
+          const ok = window.confirm(
             `"${file.name}" tampaknya berisi data biner. Membukanya sebagai teks dapat merusak isinya. Tetap buka?`
           );
           if (!ok) return;
@@ -203,7 +221,6 @@ export function useTabActions({
         const text = decodeFileBytes(bytes);
         const detectedLanguage = detectLanguageFromFilename(file.name);
 
-        // Cek apakah sudah ada tab aktif dengan nama file sama
         const existing = tabsRef.current.find(
           (t) => !t.deleted_at && t.title === file.name
         );
@@ -211,38 +228,20 @@ export function useTabActions({
         if (existing) {
           if (existing.content === text) {
             setActiveTabId(existing.id);
+            setImportNotice(`Tab "${file.name}" sudah terbuka.`);
             return;
           }
 
-          const replace = confirm(
-            `Tab "${file.name}" sudah terbuka. Ganti isinya dengan file yang diimpor?`
-          );
-          if (!replace) {
-            setActiveTabId(existing.id);
-            return;
-          }
-
-          const updated: NoteTab = {
-            ...existing,
+          // Isi berbeda -> tampilkan modal React (aman untuk iOS/Safari)
+          setPendingImportReplace({
+            existingId: existing.id,
+            title: file.name,
             content: text,
-            language: manualLangRef.current[existing.id]
-              ? existing.language
-              : detectedLanguage,
-            updated_at: new Date().toISOString(),
-            deleted_at: null,
-          };
-
-          setTabs((prev) => {
-            const next = prev.map((t) => (t.id === existing.id ? updated : t));
-            tabsRef.current = next;
-            return next;
+            language: detectedLanguage,
           });
-          setActiveTabId(existing.id);
-          scheduleCloudSave(updated);
           return;
         }
 
-        // Belum ada -> buat tab baru
         const importedTab: NoteTab = {
           id: generateId(),
           title: file.name,
@@ -264,14 +263,72 @@ export function useTabActions({
 
       reader.readAsArrayBuffer(file);
     },
-    [
-      manualLangRef,
-      scheduleCloudSave,
-      setActiveTabId,
-      setTabs,
-      tabsRef,
-    ]
+    [scheduleCloudSave, setActiveTabId, setTabs, tabsRef]
   );
+
+  const confirmImportReplace = useCallback(() => {
+    if (!pendingImportReplace) return;
+
+    const existing = tabsRef.current.find(
+      (t) => t.id === pendingImportReplace.existingId
+    );
+
+    if (!existing) {
+      // Kalau tab sudah tidak ada, buat tab baru
+      const importedTab: NoteTab = {
+        id: generateId(),
+        title: pendingImportReplace.title,
+        content: pendingImportReplace.content,
+        language: pendingImportReplace.language,
+        position: nextTabPosition(tabsRef.current),
+        updated_at: new Date().toISOString(),
+        deleted_at: null,
+      };
+      setTabs((prev) => {
+        const next = [...prev, importedTab];
+        tabsRef.current = next;
+        return next;
+      });
+      setActiveTabId(importedTab.id);
+      scheduleCloudSave(importedTab);
+      setPendingImportReplace(null);
+      return;
+    }
+
+    const updated: NoteTab = {
+      ...existing,
+      content: pendingImportReplace.content,
+      language: manualLangRef.current[existing.id]
+        ? existing.language
+        : pendingImportReplace.language,
+      updated_at: new Date().toISOString(),
+      deleted_at: null,
+    };
+
+    setTabs((prev) => {
+      const next = prev.map((t) => (t.id === existing.id ? updated : t));
+      tabsRef.current = next;
+      return next;
+    });
+    setActiveTabId(existing.id);
+    scheduleCloudSave(updated);
+    setPendingImportReplace(null);
+    setImportNotice(`Isi tab "${existing.title}" diperbarui.`);
+  }, [
+    manualLangRef,
+    pendingImportReplace,
+    scheduleCloudSave,
+    setActiveTabId,
+    setTabs,
+    tabsRef,
+  ]);
+
+  const cancelImportReplace = useCallback(() => {
+    if (pendingImportReplace) {
+      setActiveTabId(pendingImportReplace.existingId);
+    }
+    setPendingImportReplace(null);
+  }, [pendingImportReplace, setActiveTabId]);
 
   return {
     handleContentChange,
@@ -281,5 +338,10 @@ export function useTabActions({
     handleDuplicateTab,
     handleChangeLanguage,
     handleImportFile,
+    pendingImportReplace,
+    confirmImportReplace,
+    cancelImportReplace,
+    importNotice,
+    clearImportNotice,
   };
 }
