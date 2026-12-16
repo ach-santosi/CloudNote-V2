@@ -19,6 +19,7 @@ https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/Sear
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/StatusBar.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/TabBar.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/Toolbar.tsx
+https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/TrashModal.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useAuth.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useEditorActions.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useEditorSettings.ts
@@ -63,6 +64,7 @@ https://github.com/ach-santosi/CloudNote/blob/main/src/components/SearchReplaceM
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/StatusBar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/TabBar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/Toolbar.tsx
+https://github.com/ach-santosi/CloudNote/blob/main/src/components/TrashModal.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useAuth.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useEditorActions.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useEditorSettings.ts
