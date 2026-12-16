@@ -6,7 +6,10 @@ import { search, findNext, findPrevious } from '@codemirror/search';
 import { Trash2 } from 'lucide-react';
 
 import { getLanguageExtension } from './utils/languages';
-import { isFileSystemAccessSupported } from './utils/file';
+import {
+  isFileSystemAccessSupported,
+  isWebShareSupported,
+} from './utils/file';
 import { useAuth } from './hooks/useAuth';
 import { useEditorSettings } from './hooks/useEditorSettings';
 import { useEditorActions } from './hooks/useEditorActions';
@@ -173,6 +176,7 @@ export default function App() {
   }, [activeTab?.content]);
 
   const canUseDirectFile = useMemo(() => isFileSystemAccessSupported(), []);
+  const canShareFile = useMemo(() => isWebShareSupported(), []);
   const activeTabIsDirectFile = Boolean(
     activeTab && tabActions.directFileTabIds.includes(activeTab.id)
   );
@@ -201,6 +205,8 @@ export default function App() {
         activeTabIsDirectFile={activeTabIsDirectFile}
         onOpenFileDirect={tabActions.handleOpenFileDirect}
         onSaveDirect={tabActions.handleSaveDirect}
+        canShareFile={canShareFile}
+        onShareFile={tabActions.handleShareFile}
       />
 
       <TabBar
