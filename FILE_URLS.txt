@@ -18,6 +18,7 @@ https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/Stat
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/TabBar.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/Toolbar.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/index.css
+https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/lib/constants.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/lib/supabase.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/main.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/types.ts
@@ -50,6 +51,7 @@ https://github.com/ach-santosi/CloudNote/blob/main/src/components/StatusBar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/TabBar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/components/Toolbar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/index.css
+https://github.com/ach-santosi/CloudNote/blob/main/src/lib/constants.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/lib/supabase.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/main.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/types.ts
