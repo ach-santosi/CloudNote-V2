@@ -22,6 +22,7 @@ https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/lib/constants.t
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/lib/supabase.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/main.tsx
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/types.ts
+https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/utils/file.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/utils/id.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/utils/languages.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/utils/tabs.ts
@@ -56,6 +57,7 @@ https://github.com/ach-santosi/CloudNote/blob/main/src/lib/constants.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/lib/supabase.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/main.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/types.ts
+https://github.com/ach-santosi/CloudNote/blob/main/src/utils/file.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/utils/id.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/utils/languages.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/utils/tabs.ts
