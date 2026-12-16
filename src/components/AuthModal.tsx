@@ -116,7 +116,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
         },
       });
       if (err) throw err;
@@ -153,9 +153,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setLoading(true);
     try {
+      const redirectUrl = `${window.location.origin}${window.location.pathname}?recovery=1`;
       const { error: err } = await supabase.auth.resetPasswordForEmail(
         email.trim(),
-        { redirectTo: window.location.origin }
+        { redirectTo: redirectUrl }
       );
       if (err) throw err;
       setSuccess(
@@ -217,7 +218,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const { error: err } = await supabase.auth.resend({
         type: 'signup',
         email: user.email,
-        options: { emailRedirectTo: window.location.origin },
+        options: {
+          emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+        },
       });
       if (err) throw err;
       setSuccess('Email verifikasi telah dikirim ulang. Cek kotak masuk Anda.');
