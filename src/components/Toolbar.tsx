@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Save,
   Download,
+  Share2,
   Undo2,
   Redo2,
   Search,
@@ -40,6 +41,8 @@ interface ToolbarProps {
   activeTabIsDirectFile?: boolean;
   onOpenFileDirect?: () => void;
   onSaveDirect?: () => void;
+  canShareFile?: boolean;
+  onShareFile?: () => void;
 }
 
 export function Toolbar({
@@ -64,6 +67,8 @@ export function Toolbar({
   activeTabIsDirectFile = false,
   onOpenFileDirect = () => {},
   onSaveDirect = () => {},
+  canShareFile = false,
+  onShareFile = () => {},
 }: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -137,6 +142,17 @@ export function Toolbar({
           }
         >
           <Save className="w-4 h-4" />
+        </button>
+      )}
+
+      {canShareFile && (
+        <button
+          type="button"
+          onClick={onShareFile}
+          className="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 shrink-0"
+          title="Bagikan / Simpan ke Files"
+        >
+          <Share2 className="w-4 h-4" />
         </button>
       )}
 
