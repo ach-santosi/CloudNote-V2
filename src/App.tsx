@@ -3,6 +3,7 @@ import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { githubDark, githubLight } from '@uiw/codemirror-theme-github';
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import { search, findNext, findPrevious } from '@codemirror/search';
+import { Trash2 } from 'lucide-react';
 
 import { getLanguageExtension } from './utils/languages';
 import { useAuth } from './hooks/useAuth';
@@ -19,6 +20,7 @@ import { AuthModal } from './components/AuthModal';
 import { DebugPanel } from './components/DebugPanel';
 import { ImportConfirmModal } from './components/ImportConfirmModal';
 import { SearchReplaceModal } from './components/SearchReplaceModal';
+import { TrashModal } from './components/TrashModal';
 
 const BASIC_SETUP = {
   lineNumbers: true,
@@ -34,6 +36,7 @@ const BASIC_SETUP = {
 export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [trashModalOpen, setTrashModalOpen] = useState(false);
 
   const isDebugMode = useMemo(() => {
     try {
@@ -56,6 +59,7 @@ export default function App() {
     setUser,
     tabs: tabsState.tabs,
     setTabs: tabsState.setTabs,
+    setActiveTabId: tabsState.setActiveTabId,
     tabsRef: tabsState.tabsRef,
     dirtyIdsRef: tabsState.dirtyIdsRef,
     mutateDirty: tabsState.mutateDirty,
@@ -79,6 +83,7 @@ export default function App() {
     flushSync: sync.flushSync,
     clearSaveTimer: sync.clearSaveTimer,
     setSyncStatus: sync.setSyncStatus,
+    onTabClosed: sync.handleTabClosedLocally,
   });
 
   const activeTab = tabsState.activeTab;
@@ -185,6 +190,21 @@ export default function App() {
           onUpdate={handleViewUpdate}
           basicSetup={BASIC_SETUP}
         />
+
+        <button
+          type="button"
+          onClick={() => setTrashModalOpen(true)}
+          className="fixed bottom-24 left-2 z-40 flex items-center gap-1.5 rounded-full border border-slate-600 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg hover:bg-slate-800"
+          title="Tempat Sampah"
+        >
+          <Trash2 className="w-4 h-4" />
+          <span>Sampah</span>
+          {sync.trashedTabs.length > 0 && (
+            <span className="ml-0.5 rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {sync.trashedTabs.length}
+            </span>
+          )}
+        </button>
       </main>
 
       <MobileAccessoryBar
@@ -246,6 +266,18 @@ export default function App() {
         open={searchModalOpen}
         getView={() => editorRef.current?.view}
         onClose={() => setSearchModalOpen(false)}
+      />
+
+      <TrashModal
+        open={trashModalOpen}
+        onClose={() => setTrashModalOpen(false)}
+        trashedTabs={sync.trashedTabs}
+        isOnline={sync.isOnline}
+        isLoggedIn={Boolean(user)}
+        onRefresh={sync.refreshTrashedTabs}
+        onRestore={sync.restoreTrashedTab}
+        onDeletePermanently={sync.permanentDeleteTrashedTab}
+        onEmptyTrash={sync.emptyTrash}
       />
 
       <AuthModal
