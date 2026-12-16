@@ -24,3 +24,18 @@ export interface NoteTab {
 export type SyncStatus = 'guest' | 'synced' | 'syncing' | 'offline' | 'error';
 
 export type ThemeMode = 'dark' | 'light';
+
+export interface CloudMeta {
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface CloudNoteRow {
+  id: string;
+  title: string;
+  content: string;
+  language: LanguageId;
+  position: number;
+  updated_at: string;
+  deleted_at: string | null;
+}
