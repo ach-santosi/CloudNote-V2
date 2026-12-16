@@ -1,16 +1,16 @@
-import { useCallback } from 'react';
-import { User } from '@supabase/supabase-js';
-import { NoteTab, LanguageId } from '../types';
+import { useCallback, type Dispatch, type SetStateAction } from 'react';
+import type { User } from '@supabase/supabase-js';
+import type { NoteTab, LanguageId, SyncStatus } from '../types';
 import { generateId } from '../utils/id';
 import { detectLanguageFromFilename } from '../utils/languages';
-import { createDefaultTab, createNewTab, nextTabPosition } from '../utils/tabs';
+import { createNewTab, nextTabPosition } from '../utils/tabs';
 import { isLikelyBinary, decodeFileBytes, isFileTooLarge } from '../utils/file';
 
 interface UseTabActionsParams {
   activeTab: NoteTab | undefined;
   activeTabId: string;
-  setActiveTabId: React.Dispatch<React.SetStateAction<string>>;
-  setTabs: React.Dispatch<React.SetStateAction<NoteTab[]>>;
+  setActiveTabId: Dispatch<SetStateAction<string>>;
+  setTabs: Dispatch<SetStateAction<NoteTab[]>>;
   tabsRef: { current: NoteTab[] };
   mutateDirty: (fn: (s: Set<string>) => void) => void;
   mutatePendingDeletes: (fn: (s: Set<string>) => void) => void;
@@ -20,7 +20,7 @@ interface UseTabActionsParams {
   scheduleCloudSave: (tab: NoteTab) => void;
   flushSync: () => Promise<void>;
   clearSaveTimer: (id: string) => void;
-  setSyncStatus: React.Dispatch<React.SetStateAction<'guest' | 'synced' | 'syncing' | 'offline' | 'error'>>;
+  setSyncStatus: Dispatch<SetStateAction<SyncStatus>>;
 }
 
 export function useTabActions({
