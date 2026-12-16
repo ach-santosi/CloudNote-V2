@@ -97,23 +97,57 @@ export function useSyncEngine({
         const cloudUpdatedAt = cloudRow.updated_at;
         const cloudDeletedAt = cloudRow.deleted_at ?? null;
 
-        if (
-          cloudDeletedAt &&
-          new Date(cloudDeletedAt).getTime() >= new Date(tabToSave.updated_at).getTime()
-        ) {
-          mutateDirty((s) => s.delete(tabToSave.id));
+        // Tombstone-wins: UUID yang sudah dihapus tidak dihidupkan lagi.
+        // Jika ada editan offline setelah penghapusan, selamatkan sebagai conflict copy.
+        if (cloudDeletedAt) {
+          const deletedTime = new Date(cloudDeletedAt).getTime();
+          const localTime = new Date(tabToSave.updated_at).getTime();
+          const shouldRescue = localTime > deletedTime;
+
+          let conflictCopy: NoteTab | null = null;
+          if (shouldRescue) {
+            const conflictTitle = `conflict-${tabToSave.title}`;
+            const exists = tabsRef.current.some(
+              (x) => x.title === conflictTitle && x.content === tabToSave.content
+            );
+            if (!exists) {
+              conflictCopy = {
+                ...tabToSave,
+                id: generateId(),
+                title: conflictTitle,
+                position: Math.max(0, ...tabsRef.current.map((x) => x.position)) + 1,
+                updated_at: new Date().toISOString(),
+                deleted_at: null,
+              };
+            }
+          }
+
+          mutateDirty((s) => {
+            s.delete(tabToSave.id);
+            if (conflictCopy) s.add(conflictCopy.id);
+          });
+          mutatePendingDeletes((s) => s.delete(tabToSave.id));
+
           setTabs((prev) => {
             const filtered = prev.filter((t) => t.id !== tabToSave.id);
-            const next = filtered.length > 0 ? filtered : [createDefaultTab(1)];
+            const nextBase = conflictCopy ? [...filtered, conflictCopy] : filtered;
+            const next = nextBase.length > 0 ? nextBase : [createDefaultTab(1)];
             tabsRef.current = next;
             return next;
           });
+
           cloudMetaRef.current[tabToSave.id] = {
             updated_at: cloudUpdatedAt,
             deleted_at: cloudDeletedAt,
           };
           setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
-          setLastDebugEvent(`Tombstone menang: ${tabToSave.title}`);
+
+          if (conflictCopy) {
+            flushAgainRef.current = true;
+            setLastDebugEvent(`Tombstone menang, lokal -> ${conflictCopy.title}`);
+          } else {
+            setLastDebugEvent(`Tombstone menang: ${tabToSave.title}`);
+          }
           return 'deleted-remote';
         }
 
@@ -204,7 +238,7 @@ export function useSyncEngine({
       mutateDirty((s) => s.delete(tabToSave.id));
       return 'saved';
     },
-    [mutateDirty, setTabs, tabsRef]
+    [mutateDirty, mutatePendingDeletes, setTabs, tabsRef]
   );
 
   const flushSync = useCallback(async () => {
@@ -360,21 +394,46 @@ export function useSyncEngine({
               if (incoming.deleted_at) {
                 const local = tabsRef.current.find((t) => t.id === incoming.id);
                 const deletedTime = new Date(incoming.deleted_at).getTime();
+                let conflictCopy: NoteTab | null = null;
 
                 if (local && new Date(local.updated_at).getTime() > deletedTime) {
-                  mutateDirty((s) => s.add(local.id));
-                  return;
+                  const conflictTitle = `conflict-${local.title}`;
+                  const exists = tabsRef.current.some(
+                    (x) => x.title === conflictTitle && x.content === local.content
+                  );
+                  if (!exists) {
+                    conflictCopy = {
+                      id: generateId(),
+                      title: conflictTitle,
+                      content: local.content,
+                      language: local.language as LanguageId,
+                      position: Math.max(0, ...tabsRef.current.map((x) => x.position)) + 1,
+                      updated_at: new Date().toISOString(),
+                      deleted_at: null,
+                    };
+                  }
                 }
 
-                mutateDirty((s) => s.delete(incoming.id));
+                mutateDirty((s) => {
+                  s.delete(incoming.id);
+                  if (conflictCopy) s.add(conflictCopy.id);
+                });
                 mutatePendingDeletes((s) => s.delete(incoming.id));
+
                 setTabs((prev) => {
                   const filtered = prev.filter((t) => t.id !== incoming.id);
-                  const next = filtered.length > 0 ? filtered : [createDefaultTab(1)];
+                  const nextBase = conflictCopy ? [...filtered, conflictCopy] : filtered;
+                  const next = nextBase.length > 0 ? nextBase : [createDefaultTab(1)];
                   tabsRef.current = next;
                   return next;
                 });
-                setLastDebugEvent(`Realtime tombstone: ${incoming.title}`);
+
+                if (conflictCopy) {
+                  setLastDebugEvent(`Tombstone menang, lokal -> ${conflictCopy.title}`);
+                  void flushSync();
+                } else {
+                  setLastDebugEvent(`Realtime tombstone: ${incoming.title}`);
+                }
                 return;
               }
 
@@ -511,16 +570,16 @@ export function useSyncEngine({
         if (cloud) {
           cloudById.delete(t.id);
 
+          // Tombstone-wins: jangan hidupkan UUID yang sama.
           if (cloud.deleted_at) {
             const deletedTime = new Date(cloud.deleted_at).getTime();
             const localTime = new Date(t.updated_at).getTime();
 
             if (localTime > deletedTime) {
-              merged.push({ ...t, deleted_at: null });
-              mutateDirty((s) => s.add(t.id));
-            } else {
-              mutateDirty((s) => s.delete(t.id));
+              pushConflictCopy(t, t.title, maxInitialPos + 1);
             }
+            mutateDirty((s) => s.delete(t.id));
+            mutatePendingDeletes((s) => s.delete(t.id));
             continue;
           }
 
