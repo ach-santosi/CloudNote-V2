@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { githubDark, githubLight } from '@uiw/codemirror-theme-github';
-import { EditorView } from '@codemirror/view';
+import { EditorView, type ViewUpdate } from '@codemirror/view';
 
 import { getLanguageExtension } from './utils/languages';
 import { useAuth } from './hooks/useAuth';
@@ -94,6 +94,22 @@ export default function App() {
     return base;
   }, [activeTab?.language, settings.wordWrap, settings.fontSize]);
 
+  const handleViewUpdate = useCallback(
+    (viewUpdate: ViewUpdate) => {
+      if (viewUpdate.selectionSet || viewUpdate.docChanged) {
+        const state = viewUpdate.state;
+        const sel = state.selection.main;
+        const lineObj = state.doc.lineAt(sel.head);
+        settings.setCursorStats({
+          line: lineObj.number,
+          col: sel.head - lineObj.from + 1,
+          selected: Math.abs(sel.to - sel.from),
+        });
+      }
+    },
+    [settings.setCursorStats]
+  );
+
   const totalLines = useMemo(() => {
     return (activeTab?.content || '').split('\n').length;
   }, [activeTab?.content]);
@@ -141,18 +157,7 @@ export default function App() {
           theme={settings.theme === 'dark' ? githubDark : githubLight}
           extensions={extensions}
           onChange={tabActions.handleContentChange}
-          onUpdate={(viewUpdate) => {
-            if (viewUpdate.selectionSet || viewUpdate.docChanged) {
-              const state = viewUpdate.state;
-              const sel = state.selection.main;
-              const lineObj = state.doc.lineAt(sel.head);
-              settings.setCursorStats({
-                line: lineObj.number,
-                col: sel.head - lineObj.from + 1,
-                selected: Math.abs(sel.to - sel.from),
-              });
-            }
-          }}
+          onUpdate={handleViewUpdate}
           basicSetup={BASIC_SETUP}
         />
       </main>
