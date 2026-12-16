@@ -20,6 +20,7 @@ https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/components/Tool
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useAuth.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useEditorActions.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useEditorSettings.ts
+https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useSyncEngine.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/hooks/useTabsState.ts
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/index.css
 https://raw.githubusercontent.com/ach-santosi/CloudNote/main/src/lib/constants.ts
@@ -59,6 +60,7 @@ https://github.com/ach-santosi/CloudNote/blob/main/src/components/Toolbar.tsx
 https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useAuth.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useEditorActions.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useEditorSettings.ts
+https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useSyncEngine.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/hooks/useTabsState.ts
 https://github.com/ach-santosi/CloudNote/blob/main/src/index.css
 https://github.com/ach-santosi/CloudNote/blob/main/src/lib/constants.ts
