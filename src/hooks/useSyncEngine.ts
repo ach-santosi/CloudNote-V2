@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { User } from '@supabase/supabase-js';
-import { NoteTab, SyncStatus, LanguageId, CloudMeta, CloudNoteRow } from '../types';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
+import type { User } from '@supabase/supabase-js';
+import type { NoteTab, SyncStatus, LanguageId, CloudMeta, CloudNoteRow } from '../types';
 import { supabase } from '../lib/supabase';
 import { generateId } from '../utils/id';
 import { createDefaultTab, isSameContent } from '../utils/tabs';
 
 interface UseSyncEngineParams {
   user: User | null;
-  setUser: React.Dispatch<React.SetStateAction<User | null>>;
+  setUser: Dispatch<SetStateAction<User | null>>;
   tabs: NoteTab[];
-  setTabs: React.Dispatch<React.SetStateAction<NoteTab[]>>;
+  setTabs: Dispatch<SetStateAction<NoteTab[]>>;
   tabsRef: { current: NoteTab[] };
   dirtyIdsRef: { current: Set<string> };
   mutateDirty: (fn: (s: Set<string>) => void) => void;
@@ -21,7 +28,6 @@ interface UseSyncEngineParams {
 export function useSyncEngine({
   user,
   setUser,
-  tabs,
   setTabs,
   tabsRef,
   dirtyIdsRef,
