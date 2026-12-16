@@ -16,6 +16,7 @@ import { MobileAccessoryBar } from './components/MobileAccessoryBar';
 import { StatusBar } from './components/StatusBar';
 import { AuthModal } from './components/AuthModal';
 import { DebugPanel } from './components/DebugPanel';
+import { ImportConfirmModal } from './components/ImportConfirmModal';
 
 export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -172,6 +173,19 @@ export default function App() {
         syncStatus={sync.isOnline ? sync.syncStatus : user ? 'offline' : 'guest'}
       />
 
+      {tabActions.importNotice && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[55] max-w-[92vw] rounded-lg border border-emerald-700 bg-emerald-950/95 px-3 py-2 text-xs text-emerald-100 shadow-xl flex items-center gap-2">
+          <span className="break-all">{tabActions.importNotice}</span>
+          <button
+            type="button"
+            onClick={tabActions.clearImportNotice}
+            className="ml-2 px-1.5 py-0.5 rounded bg-emerald-800 hover:bg-emerald-700"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {isDebugMode && (
         <DebugPanel
           online={sync.isOnline}
@@ -188,6 +202,13 @@ export default function App() {
           onFlush={() => void sync.flushSync()}
         />
       )}
+
+      <ImportConfirmModal
+        open={Boolean(tabActions.pendingImportReplace)}
+        fileName={tabActions.pendingImportReplace?.title || ''}
+        onConfirm={tabActions.confirmImportReplace}
+        onCancel={tabActions.cancelImportReplace}
+      />
 
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
