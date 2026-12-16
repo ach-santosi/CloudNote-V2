@@ -59,9 +59,13 @@ export function useTabActions({
 
   const handleContentChange = useCallback(
     (value: string) => {
-      if (!activeTab) return;
+      const current =
+        tabsRef.current.find((t) => t.id === activeTabId) || tabsRef.current[0];
+      if (!current) return;
+      if (current.content === value) return;
+
       const updated: NoteTab = {
-        ...activeTab,
+        ...current,
         content: value,
         updated_at: new Date().toISOString(),
         deleted_at: null,
@@ -73,7 +77,7 @@ export function useTabActions({
       });
       scheduleCloudSave(updated);
     },
-    [activeTab, scheduleCloudSave, setTabs, tabsRef]
+    [activeTabId, scheduleCloudSave, setTabs, tabsRef]
   );
 
   const handleNewTab = useCallback(() => {
@@ -232,7 +236,6 @@ export function useTabActions({
             return;
           }
 
-          // Isi berbeda -> tampilkan modal React (aman untuk iOS/Safari)
           setPendingImportReplace({
             existingId: existing.id,
             title: file.name,
@@ -274,7 +277,6 @@ export function useTabActions({
     );
 
     if (!existing) {
-      // Kalau tab sudah tidak ada, buat tab baru
       const importedTab: NoteTab = {
         id: generateId(),
         title: pendingImportReplace.title,
