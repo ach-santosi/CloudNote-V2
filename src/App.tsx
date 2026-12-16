@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { githubDark, githubLight } from '@uiw/codemirror-theme-github';
-import { EditorView, type ViewUpdate } from '@codemirror/view';
+import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
+import { search, findNext, findPrevious } from '@codemirror/search';
 
 import { getLanguageExtension } from './utils/languages';
 import { useAuth } from './hooks/useAuth';
@@ -17,6 +18,7 @@ import { StatusBar } from './components/StatusBar';
 import { AuthModal } from './components/AuthModal';
 import { DebugPanel } from './components/DebugPanel';
 import { ImportConfirmModal } from './components/ImportConfirmModal';
+import { SearchReplaceModal } from './components/SearchReplaceModal';
 
 const BASIC_SETUP = {
   lineNumbers: true,
@@ -26,11 +28,12 @@ const BASIC_SETUP = {
   closeBrackets: true,
   foldGutter: true,
   autocompletion: true,
-  searchKeymap: true,
+  searchKeymap: false,
 };
 
 export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
 
   const isDebugMode = useMemo(() => {
     try {
@@ -80,8 +83,30 @@ export default function App() {
 
   const activeTab = tabsState.activeTab;
 
+  const openSearchModal = useCallback(() => {
+    setSearchModalOpen(true);
+  }, []);
+
   const extensions = useMemo(() => {
     const base = [
+      search({ top: true }),
+      keymap.of([
+        {
+          key: 'Mod-f',
+          run: () => {
+            openSearchModal();
+            return true;
+          },
+        },
+        {
+          key: 'F3',
+          run: (view) => findNext(view),
+        },
+        {
+          key: 'Shift-F3',
+          run: (view) => findPrevious(view),
+        },
+      ]),
       ...getLanguageExtension(activeTab?.language || 'plaintext'),
       EditorView.theme({
         '&': { fontSize: `${settings.fontSize}px` },
@@ -92,7 +117,7 @@ export default function App() {
       base.push(EditorView.lineWrapping);
     }
     return base;
-  }, [activeTab?.language, settings.wordWrap, settings.fontSize]);
+  }, [activeTab?.language, settings.wordWrap, settings.fontSize, openSearchModal]);
 
   const handleViewUpdate = useCallback(
     (viewUpdate: ViewUpdate) => {
@@ -127,7 +152,7 @@ export default function App() {
         onNewTab={tabActions.handleNewTab}
         onImportFile={tabActions.handleImportFile}
         onExportFile={() => editorActions.handleExportFile(activeTab)}
-        onOpenSearch={editorActions.handleOpenSearch}
+        onOpenSearch={openSearchModal}
         onUndo={editorActions.handleUndo}
         onRedo={editorActions.handleRedo}
         onTransformCase={editorActions.handleTransformCase}
@@ -166,7 +191,7 @@ export default function App() {
         onInsertText={editorActions.handleInsertText}
         onUndo={editorActions.handleUndo}
         onRedo={editorActions.handleRedo}
-        onOpenSearch={editorActions.handleOpenSearch}
+        onOpenSearch={openSearchModal}
       />
 
       <StatusBar
@@ -215,6 +240,12 @@ export default function App() {
         fileName={tabActions.pendingImportReplace?.title || ''}
         onConfirm={tabActions.confirmImportReplace}
         onCancel={tabActions.cancelImportReplace}
+      />
+
+      <SearchReplaceModal
+        open={searchModalOpen}
+        getView={() => editorRef.current?.view}
+        onClose={() => setSearchModalOpen(false)}
       />
 
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
