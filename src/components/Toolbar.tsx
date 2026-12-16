@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { useRef, type ChangeEvent } from 'react';
 import {
   FileCode2,
   FilePlus2,
@@ -42,7 +42,7 @@ interface ToolbarProps {
   onSaveDirect?: () => void;
 }
 
-export const Toolbar: React.FC<ToolbarProps> = ({
+export function Toolbar({
   theme,
   onToggleTheme,
   wordWrap,
@@ -62,20 +62,20 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onLogout,
   canUseDirectFile = false,
   activeTabIsDirectFile = false,
-  onOpenFileDirect,
-  onSaveDirect,
-}) => {
+  onOpenFileDirect = () => {},
+  onSaveDirect = () => {},
+}: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleOpenClick = () => {
-    if (canUseDirectFile && onOpenFileDirect) {
-      void onOpenFileDirect();
+    if (canUseDirectFile) {
+      onOpenFileDirect();
     } else {
       fileInputRef.current?.click();
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       onImportFile(file);
@@ -121,10 +121,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <FolderOpen className="w-4 h-4" />
       </button>
 
-      {canUseDirectFile && onSaveDirect && (
+      {canUseDirectFile && (
         <button
           type="button"
-          onClick={() => void onSaveDirect()}
+          onClick={onSaveDirect}
           className={`p-2 rounded-lg shrink-0 transition-colors ${
             activeTabIsDirectFile
               ? 'bg-emerald-600 text-white hover:bg-emerald-500'
@@ -280,4 +280,4 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       </div>
     </header>
   );
-};
+}
