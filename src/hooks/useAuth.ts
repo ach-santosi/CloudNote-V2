@@ -4,11 +4,13 @@ import { supabase } from '../lib/supabase';
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
+
   const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(() => {
     try {
       return (
         window.location.hash.includes('type=recovery') ||
-        window.location.search.includes('type=recovery')
+        window.location.search.includes('type=recovery') ||
+        window.location.search.includes('recovery=1')
       );
     } catch {
       return false;
@@ -37,12 +39,11 @@ export function useAuth() {
   const clearRecoveryMode = useCallback(() => {
     setIsRecoveryMode(false);
     try {
-      if (
-        window.location.hash.includes('type=recovery') ||
-        window.location.search.includes('type=recovery')
-      ) {
-        window.history.replaceState(null, '', window.location.pathname);
-      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete('recovery');
+      url.searchParams.delete('type');
+      const nextUrl = `${url.pathname}${url.search}`;
+      window.history.replaceState(null, '', nextUrl);
     } catch {}
   }, []);
 
