@@ -309,7 +309,7 @@ export function useTabActions({
     }
 
     try {
-      const handle = await pickOpenFileHandle();
+      const handle: LocalFileHandle | null = await pickOpenFileHandle();
       if (!handle) return;
 
       const file = await handle.getFile();
@@ -386,7 +386,9 @@ export function useTabActions({
     if (!current) return;
 
     try {
-      let handle = fileHandlesRef.current.get(current.id);
+      let handle: LocalFileHandle | null | undefined = fileHandlesRef.current.get(
+        current.id
+      );
 
       if (!handle) {
         if (!isFileSystemAccessSupported()) {
