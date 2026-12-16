@@ -43,7 +43,7 @@ export default function App() {
     }
   }, []);
 
-  const { user, setUser } = useAuth();
+  const { user, setUser, isRecoveryMode, clearRecoveryMode } = useAuth();
   const settings = useEditorSettings();
 
   const editorRef = useRef<ReactCodeMirrorRef>(null);
@@ -248,7 +248,16 @@ export default function App() {
         onClose={() => setSearchModalOpen(false)}
       />
 
-      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      <AuthModal
+        isOpen={authModalOpen || isRecoveryMode}
+        onClose={() => {
+          setAuthModalOpen(false);
+          if (isRecoveryMode) clearRecoveryMode();
+        }}
+        user={user}
+        isRecoveryMode={isRecoveryMode}
+        onRecoveryDone={clearRecoveryMode}
+      />
     </div>
   );
 }
