@@ -33,6 +33,7 @@ interface UseTabActionsParams {
   flushSync: () => Promise<void>;
   clearSaveTimer: (id: string) => void;
   setSyncStatus: Dispatch<SetStateAction<SyncStatus>>;
+  onTabClosed?: (tab: NoteTab) => void;
 }
 
 export function useTabActions({
@@ -50,6 +51,7 @@ export function useTabActions({
   flushSync,
   clearSaveTimer,
   setSyncStatus,
+  onTabClosed,
 }: UseTabActionsParams) {
   const [pendingImportReplace, setPendingImportReplace] =
     useState<PendingImportReplace | null>(null);
@@ -97,6 +99,7 @@ export function useTabActions({
 
       clearSaveTimer(id);
 
+      const target = tabsRef.current.find((t) => t.id === id);
       const idx = tabsRef.current.findIndex((t) => t.id === id);
       const nextTabs = tabsRef.current.filter((t) => t.id !== id);
       tabsRef.current = nextTabs;
@@ -111,6 +114,9 @@ export function useTabActions({
 
       const currentUser = userRef.current;
       if (currentUser) {
+        if (target && onTabClosed) {
+          onTabClosed(target);
+        }
         mutatePendingDeletes((s) => s.add(id));
 
         if (navigator.onLine) {
@@ -126,6 +132,7 @@ export function useTabActions({
       flushSync,
       mutateDirty,
       mutatePendingDeletes,
+      onTabClosed,
       setActiveTabId,
       setSyncStatus,
       setTabs,
