@@ -18,6 +18,17 @@ import { AuthModal } from './components/AuthModal';
 import { DebugPanel } from './components/DebugPanel';
 import { ImportConfirmModal } from './components/ImportConfirmModal';
 
+const BASIC_SETUP = {
+  lineNumbers: true,
+  highlightActiveLine: true,
+  highlightActiveLineGutter: true,
+  bracketMatching: true,
+  closeBrackets: true,
+  foldGutter: true,
+  autocompletion: true,
+  searchKeymap: true,
+};
+
 export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -142,16 +153,7 @@ export default function App() {
               });
             }
           }}
-          basicSetup={{
-            lineNumbers: true,
-            highlightActiveLine: true,
-            highlightActiveLineGutter: true,
-            bracketMatching: true,
-            closeBrackets: true,
-            foldGutter: true,
-            autocompletion: true,
-            searchKeymap: true,
-          }}
+          basicSetup={BASIC_SETUP}
         />
       </main>
 
