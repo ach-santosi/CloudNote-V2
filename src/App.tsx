@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { githubDark, githubLight } from '@uiw/codemirror-theme-github';
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
@@ -6,6 +6,7 @@ import { search, findNext, findPrevious } from '@codemirror/search';
 import { Trash2 } from 'lucide-react';
 
 import { getLanguageExtension } from './utils/languages';
+import { isFileSystemAccessSupported } from './utils/file';
 import { useAuth } from './hooks/useAuth';
 import { useEditorSettings } from './hooks/useEditorSettings';
 import { useEditorActions } from './hooks/useEditorActions';
@@ -92,6 +93,20 @@ export default function App() {
     setSearchModalOpen(true);
   }, []);
 
+  const saveDirectRef = useRef(tabActions.handleSaveDirect);
+  saveDirectRef.current = tabActions.handleSaveDirect;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveDirectRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const extensions = useMemo(() => {
     const base = [
       search({ top: true }),
@@ -100,6 +115,13 @@ export default function App() {
           key: 'Mod-f',
           run: () => {
             openSearchModal();
+            return true;
+          },
+        },
+        {
+          key: 'Mod-s',
+          run: () => {
+            void tabActions.handleSaveDirect();
             return true;
           },
         },
@@ -122,7 +144,13 @@ export default function App() {
       base.push(EditorView.lineWrapping);
     }
     return base;
-  }, [activeTab?.language, settings.wordWrap, settings.fontSize, openSearchModal]);
+  }, [
+    activeTab?.language,
+    settings.wordWrap,
+    settings.fontSize,
+    openSearchModal,
+    tabActions.handleSaveDirect,
+  ]);
 
   const handleViewUpdate = useCallback(
     (viewUpdate: ViewUpdate) => {
@@ -144,6 +172,11 @@ export default function App() {
     return (activeTab?.content || '').split('\n').length;
   }, [activeTab?.content]);
 
+  const canUseDirectFile = useMemo(() => isFileSystemAccessSupported(), []);
+  const activeTabIsDirectFile = Boolean(
+    activeTab && tabActions.directFileTabIds.includes(activeTab.id)
+  );
+
   return (
     <div className="flex flex-col h-[100dvh] w-full bg-white dark:bg-[#0D1117] text-slate-900 dark:text-slate-100 overflow-hidden">
       <Toolbar
@@ -164,6 +197,10 @@ export default function App() {
         userEmail={user?.email ?? null}
         onOpenAuth={() => setAuthModalOpen(true)}
         onLogout={sync.handleLogout}
+        canUseDirectFile={canUseDirectFile}
+        activeTabIsDirectFile={activeTabIsDirectFile}
+        onOpenFileDirect={tabActions.handleOpenFileDirect}
+        onSaveDirect={tabActions.handleSaveDirect}
       />
 
       <TabBar
