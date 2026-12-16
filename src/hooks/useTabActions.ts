@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
@@ -9,13 +10,23 @@ import type { NoteTab, LanguageId, SyncStatus } from '../types';
 import { generateId } from '../utils/id';
 import { detectLanguageFromFilename } from '../utils/languages';
 import { createNewTab, nextTabPosition } from '../utils/tabs';
-import { isLikelyBinary, decodeFileBytes, isFileTooLarge } from '../utils/file';
+import {
+  isLikelyBinary,
+  decodeFileBytes,
+  isFileTooLarge,
+  isFileSystemAccessSupported,
+  pickOpenFileHandle,
+  pickSaveFileHandle,
+  writeTextToHandle,
+  type LocalFileHandle,
+} from '../utils/file';
 
 interface PendingImportReplace {
   existingId: string;
   title: string;
   content: string;
   language: LanguageId;
+  handle?: LocalFileHandle;
 }
 
 interface UseTabActionsParams {
@@ -56,6 +67,13 @@ export function useTabActions({
   const [pendingImportReplace, setPendingImportReplace] =
     useState<PendingImportReplace | null>(null);
   const [importNotice, setImportNotice] = useState<string>('');
+
+  const fileHandlesRef = useRef<Map<string, LocalFileHandle>>(new Map());
+  const [directFileTabIds, setDirectFileTabIds] = useState<string[]>([]);
+
+  const syncDirectFileIds = useCallback(() => {
+    setDirectFileTabIds(Array.from(fileHandlesRef.current.keys()));
+  }, []);
 
   const clearImportNotice = useCallback(() => setImportNotice(''), []);
 
@@ -99,6 +117,11 @@ export function useTabActions({
 
       clearSaveTimer(id);
 
+      if (fileHandlesRef.current.has(id)) {
+        fileHandlesRef.current.delete(id);
+        syncDirectFileIds();
+      }
+
       const target = tabsRef.current.find((t) => t.id === id);
       const idx = tabsRef.current.findIndex((t) => t.id === id);
       const nextTabs = tabsRef.current.filter((t) => t.id !== id);
@@ -136,6 +159,7 @@ export function useTabActions({
       setActiveTabId,
       setSyncStatus,
       setTabs,
+      syncDirectFileIds,
       tabsRef,
       userRef,
     ]
@@ -276,6 +300,127 @@ export function useTabActions({
     [scheduleCloudSave, setActiveTabId, setTabs, tabsRef]
   );
 
+  const handleOpenFileDirect = useCallback(async () => {
+    if (!isFileSystemAccessSupported()) {
+      setImportNotice(
+        'Browser ini belum mendukung buka file langsung. Gunakan tombol Import.'
+      );
+      return;
+    }
+
+    try {
+      const handle = await pickOpenFileHandle();
+      if (!handle) return;
+
+      const file = await handle.getFile();
+      if (isFileTooLarge(file)) return;
+
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+
+      if (isLikelyBinary(bytes)) {
+        const ok = window.confirm(
+          `"${handle.name}" tampaknya berisi data biner. Membukanya sebagai teks dapat merusak isinya. Tetap buka?`
+        );
+        if (!ok) return;
+      }
+
+      const text = decodeFileBytes(bytes);
+      const detectedLanguage = detectLanguageFromFilename(handle.name);
+
+      const existing = tabsRef.current.find(
+        (t) => !t.deleted_at && t.title === handle.name
+      );
+
+      if (existing) {
+        if (existing.content === text) {
+          fileHandlesRef.current.set(existing.id, handle);
+          syncDirectFileIds();
+          setActiveTabId(existing.id);
+          setImportNotice(`Dibuka langsung: ${handle.name}`);
+          return;
+        }
+
+        setPendingImportReplace({
+          existingId: existing.id,
+          title: handle.name,
+          content: text,
+          language: detectedLanguage,
+          handle,
+        });
+        return;
+      }
+
+      const newTab: NoteTab = {
+        id: generateId(),
+        title: handle.name,
+        content: text,
+        language: detectedLanguage,
+        position: nextTabPosition(tabsRef.current),
+        updated_at: new Date().toISOString(),
+        deleted_at: null,
+      };
+
+      fileHandlesRef.current.set(newTab.id, handle);
+      syncDirectFileIds();
+
+      setTabs((prev) => {
+        const next = [...prev, newTab];
+        tabsRef.current = next;
+        return next;
+      });
+      setActiveTabId(newTab.id);
+      scheduleCloudSave(newTab);
+      setImportNotice(`Dibuka langsung: ${handle.name}`);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setImportNotice(
+        `Gagal membuka file: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }, [scheduleCloudSave, setActiveTabId, setTabs, syncDirectFileIds, tabsRef]);
+
+  const handleSaveDirect = useCallback(async () => {
+    const current =
+      tabsRef.current.find((t) => t.id === activeTabId) || tabsRef.current[0];
+    if (!current) return;
+
+    try {
+      let handle = fileHandlesRef.current.get(current.id);
+
+      if (!handle) {
+        if (!isFileSystemAccessSupported()) {
+          const blob = new Blob([current.content], {
+            type: 'text/plain;charset=utf-8',
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = current.title || 'note.txt';
+          a.click();
+          URL.revokeObjectURL(url);
+          setImportNotice(
+            'Browser belum mendukung simpan langsung; file diunduh.'
+          );
+          return;
+        }
+
+        handle = await pickSaveFileHandle(current.title || 'note.txt');
+        if (!handle) return;
+        fileHandlesRef.current.set(current.id, handle);
+        syncDirectFileIds();
+      }
+
+      await writeTextToHandle(handle, current.content);
+      setImportNotice(`Tersimpan langsung ke ${handle.name}`);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setImportNotice(
+        `Gagal menyimpan file: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }, [activeTabId, syncDirectFileIds, tabsRef]);
+
   const confirmImportReplace = useCallback(() => {
     if (!pendingImportReplace) return;
 
@@ -293,6 +438,10 @@ export function useTabActions({
         updated_at: new Date().toISOString(),
         deleted_at: null,
       };
+      if (pendingImportReplace.handle) {
+        fileHandlesRef.current.set(importedTab.id, pendingImportReplace.handle);
+        syncDirectFileIds();
+      }
       setTabs((prev) => {
         const next = [...prev, importedTab];
         tabsRef.current = next;
@@ -314,6 +463,11 @@ export function useTabActions({
       deleted_at: null,
     };
 
+    if (pendingImportReplace.handle) {
+      fileHandlesRef.current.set(existing.id, pendingImportReplace.handle);
+      syncDirectFileIds();
+    }
+
     setTabs((prev) => {
       const next = prev.map((t) => (t.id === existing.id ? updated : t));
       tabsRef.current = next;
@@ -329,6 +483,7 @@ export function useTabActions({
     scheduleCloudSave,
     setActiveTabId,
     setTabs,
+    syncDirectFileIds,
     tabsRef,
   ]);
 
@@ -347,6 +502,9 @@ export function useTabActions({
     handleDuplicateTab,
     handleChangeLanguage,
     handleImportFile,
+    handleOpenFileDirect,
+    handleSaveDirect,
+    directFileTabIds,
     pendingImportReplace,
     confirmImportReplace,
     cancelImportReplace,
