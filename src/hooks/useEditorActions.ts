@@ -1,19 +1,10 @@
 import { RefObject } from 'react';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { openSearchPanel } from '@codemirror/search';
 import { undo, redo } from '@codemirror/commands';
 import type { NoteTab } from '../types';
 
 export function useEditorActions(editorRef: RefObject<ReactCodeMirrorRef>) {
   const getView = () => editorRef.current?.view;
-
-  const handleOpenSearch = () => {
-    const view = getView();
-    if (view) {
-      view.focus();
-      openSearchPanel(view);
-    }
-  };
 
   const handleUndo = () => {
     const view = getView();
@@ -72,7 +63,6 @@ export function useEditorActions(editorRef: RefObject<ReactCodeMirrorRef>) {
 
   return {
     getView,
-    handleOpenSearch,
     handleUndo,
     handleRedo,
     handleInsertText,
