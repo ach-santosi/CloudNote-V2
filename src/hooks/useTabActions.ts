@@ -201,11 +201,53 @@ export function useTabActions({
         }
 
         const text = decodeFileBytes(bytes);
+        const detectedLanguage = detectLanguageFromFilename(file.name);
+
+        // Cek apakah sudah ada tab aktif dengan nama file sama
+        const existing = tabsRef.current.find(
+          (t) => !t.deleted_at && t.title === file.name
+        );
+
+        if (existing) {
+          if (existing.content === text) {
+            setActiveTabId(existing.id);
+            return;
+          }
+
+          const replace = confirm(
+            `Tab "${file.name}" sudah terbuka. Ganti isinya dengan file yang diimpor?`
+          );
+          if (!replace) {
+            setActiveTabId(existing.id);
+            return;
+          }
+
+          const updated: NoteTab = {
+            ...existing,
+            content: text,
+            language: manualLangRef.current[existing.id]
+              ? existing.language
+              : detectedLanguage,
+            updated_at: new Date().toISOString(),
+            deleted_at: null,
+          };
+
+          setTabs((prev) => {
+            const next = prev.map((t) => (t.id === existing.id ? updated : t));
+            tabsRef.current = next;
+            return next;
+          });
+          setActiveTabId(existing.id);
+          scheduleCloudSave(updated);
+          return;
+        }
+
+        // Belum ada -> buat tab baru
         const importedTab: NoteTab = {
           id: generateId(),
           title: file.name,
           content: text,
-          language: detectLanguageFromFilename(file.name),
+          language: detectedLanguage,
           position: nextTabPosition(tabsRef.current),
           updated_at: new Date().toISOString(),
           deleted_at: null,
@@ -222,7 +264,13 @@ export function useTabActions({
 
       reader.readAsArrayBuffer(file);
     },
-    [scheduleCloudSave, setActiveTabId, setTabs, tabsRef]
+    [
+      manualLangRef,
+      scheduleCloudSave,
+      setActiveTabId,
+      setTabs,
+      tabsRef,
+    ]
   );
 
   return {
