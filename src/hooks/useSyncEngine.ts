@@ -137,7 +137,11 @@ export function useSyncEngine({
   }, []);
 
   const removeFromTrash = useCallback((id: string) => {
-    setTrashedTabs((prev) => prev.filter((t) => t.id !== id));
+    setTrashedTabs((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      trashedTabsRef.current = next;
+      return next;
+    });
   }, []);
 
   const handleTabClosedLocally = useCallback(
@@ -903,12 +907,12 @@ export function useSyncEngine({
         position: nextTabPosition(tabsRef.current),
       };
 
-      setTabs((prev) => {
-        const filtered = prev.filter((t) => t.id !== restored.id);
-        const next = [...filtered, restored];
-        tabsRef.current = next;
-        return next;
-      });
+      // PENTING: update tabsRef secara sinkron SEBELUM flushSync dipanggil
+      const filtered = tabsRef.current.filter((t) => t.id !== restored.id);
+      const next = [...filtered, restored];
+      tabsRef.current = next;
+      setTabs(next);
+
       setActiveTabId(restored.id);
       mutateDirty((s) => s.add(restored.id));
 
@@ -956,7 +960,10 @@ export function useSyncEngine({
     const ids = trashedTabsRef.current.map((t) => t.id);
     if (ids.length === 0) return;
 
-    setTrashedTabs([]);
+    const nextTrash: NoteTab[] = [];
+    trashedTabsRef.current = nextTrash;
+    setTrashedTabs(nextTrash);
+
     mutatePendingDeletes((s) => {
       ids.forEach((id) => s.delete(id));
     });
