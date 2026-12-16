@@ -1,9 +1,19 @@
-import { useEffect, useState } from 'react';
-import { User } from '@supabase/supabase-js';
+import { useCallback, useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
+  const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(() => {
+    try {
+      return (
+        window.location.hash.includes('type=recovery') ||
+        window.location.search.includes('type=recovery')
+      );
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     if (!supabase) return;
@@ -14,12 +24,27 @@ export function useAuth() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoveryMode(true);
+      }
       setUser(session?.user ?? null);
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  return { user, setUser };
+  const clearRecoveryMode = useCallback(() => {
+    setIsRecoveryMode(false);
+    try {
+      if (
+        window.location.hash.includes('type=recovery') ||
+        window.location.search.includes('type=recovery')
+      ) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    } catch {}
+  }, []);
+
+  return { user, setUser, isRecoveryMode, clearRecoveryMode };
 }
