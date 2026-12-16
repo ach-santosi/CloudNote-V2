@@ -10,13 +10,17 @@ import type { User } from '@supabase/supabase-js';
 import type { NoteTab, SyncStatus, LanguageId, CloudMeta, CloudNoteRow } from '../types';
 import { supabase } from '../lib/supabase';
 import { generateId } from '../utils/id';
-import { createDefaultTab, isSameContent } from '../utils/tabs';
+import { createDefaultTab, isSameContent, nextTabPosition } from '../utils/tabs';
+
+const TRASH_STORAGE_KEY = 'cloudpad_trash_v1';
+const PENDING_HARD_DELETES_KEY = 'cloudpad_pending_hard_deletes_v1';
 
 interface UseSyncEngineParams {
   user: User | null;
   setUser: Dispatch<SetStateAction<User | null>>;
   tabs: NoteTab[];
   setTabs: Dispatch<SetStateAction<NoteTab[]>>;
+  setActiveTabId: Dispatch<SetStateAction<string>>;
   tabsRef: { current: NoteTab[] };
   dirtyIdsRef: { current: Set<string> };
   mutateDirty: (fn: (s: Set<string>) => void) => void;
@@ -29,6 +33,7 @@ export function useSyncEngine({
   user,
   setUser,
   setTabs,
+  setActiveTabId,
   tabsRef,
   dirtyIdsRef,
   mutateDirty,
@@ -41,12 +46,47 @@ export function useSyncEngine({
   const [cloudMetaCount, setCloudMetaCount] = useState<number>(0);
   const [lastDebugEvent, setLastDebugEvent] = useState<string>('');
 
+  const [trashedTabs, setTrashedTabs] = useState<NoteTab[]>(() => {
+    try {
+      const raw = localStorage.getItem(TRASH_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as NoteTab[];
+      }
+    } catch {}
+    return [];
+  });
+
+  const trashedTabsRef = useRef<NoteTab[]>(trashedTabs);
+  const pendingHardDeletesRef = useRef<Set<string>>(new Set());
+  const restoringIdsRef = useRef<Set<string>>(new Set());
+
   const saveTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const cloudMetaRef = useRef<Record<string, CloudMeta>>({});
   const isFlushingRef = useRef(false);
   const flushAgainRef = useRef(false);
   const userRef = useRef<User | null>(null);
   const resyncRef = useRef<(() => void) | null>(null);
+  const flushSyncRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    trashedTabsRef.current = trashedTabs;
+    try {
+      localStorage.setItem(TRASH_STORAGE_KEY, JSON.stringify(trashedTabs));
+    } catch {}
+  }, [trashedTabs]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PENDING_HARD_DELETES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          pendingHardDeletesRef.current = new Set(parsed);
+        }
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     userRef.current = user;
@@ -62,12 +102,57 @@ export function useSyncEngine({
     };
   }, []);
 
+  const mutatePendingHardDeletes = useCallback((fn: (s: Set<string>) => void) => {
+    fn(pendingHardDeletesRef.current);
+    try {
+      localStorage.setItem(
+        PENDING_HARD_DELETES_KEY,
+        JSON.stringify(Array.from(pendingHardDeletesRef.current))
+      );
+    } catch {}
+  }, []);
+
   const clearSaveTimer = useCallback((id: string) => {
     if (saveTimersRef.current[id]) {
       clearTimeout(saveTimersRef.current[id]);
       delete saveTimersRef.current[id];
     }
   }, []);
+
+  const upsertTrashedTab = useCallback((tab: NoteTab) => {
+    if (!tab.deleted_at) return;
+    if (pendingHardDeletesRef.current.has(tab.id)) return;
+    setTrashedTabs((prev) => {
+      const exists = prev.some((t) => t.id === tab.id);
+      const next = exists
+        ? prev.map((t) => (t.id === tab.id ? { ...t, ...tab } : t))
+        : [...prev, tab];
+      next.sort((a, b) => {
+        const ta = a.deleted_at ? new Date(a.deleted_at).getTime() : 0;
+        const tb = b.deleted_at ? new Date(b.deleted_at).getTime() : 0;
+        return tb - ta;
+      });
+      return next;
+    });
+  }, []);
+
+  const removeFromTrash = useCallback((id: string) => {
+    setTrashedTabs((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const handleTabClosedLocally = useCallback(
+    (tab: NoteTab) => {
+      const now = new Date().toISOString();
+      const trashed: NoteTab = {
+        ...tab,
+        deleted_at: now,
+        updated_at: now,
+      };
+      upsertTrashedTab(trashed);
+      setLastDebugEvent(`Dipindah ke Sampah: ${tab.title}`);
+    },
+    [upsertTrashedTab]
+  );
 
   const performOptimisticSave = useCallback(
     async (
@@ -78,6 +163,7 @@ export function useSyncEngine({
       if (!client) return 'error';
 
       const prevMeta = cloudMetaRef.current[tabToSave.id];
+      const isRestoring = restoringIdsRef.current.has(tabToSave.id);
 
       const { data: rawCloudRow, error: fetchErr } = await client
         .from('notes')
@@ -97,9 +183,8 @@ export function useSyncEngine({
         const cloudUpdatedAt = cloudRow.updated_at;
         const cloudDeletedAt = cloudRow.deleted_at ?? null;
 
-        // Tombstone-wins: UUID yang sudah dihapus tidak dihidupkan lagi.
-        // Jika ada editan offline setelah penghapusan, selamatkan sebagai conflict copy.
-        if (cloudDeletedAt) {
+        // Tombstone-wins untuk tab lama, kecuali jika pengguna secara eksplisit memulihkan
+        if (cloudDeletedAt && !isRestoring) {
           const deletedTime = new Date(cloudDeletedAt).getTime();
           const localTime = new Date(tabToSave.updated_at).getTime();
           const shouldRescue = localTime > deletedTime;
@@ -151,65 +236,68 @@ export function useSyncEngine({
           return 'deleted-remote';
         }
 
-        const remoteChangedSinceMeta =
-          Boolean(prevMeta) && prevMeta.updated_at !== cloudUpdatedAt;
+        // Jika sedang restore, langsung upsert tanpa konflik
+        if (!isRestoring) {
+          const remoteChangedSinceMeta =
+            Boolean(prevMeta) && prevMeta.updated_at !== cloudUpdatedAt;
 
-        const contentDiffers =
-          cloudRow.title !== tabToSave.title ||
-          cloudRow.content !== tabToSave.content ||
-          cloudRow.language !== tabToSave.language ||
-          cloudRow.position !== tabToSave.position;
+          const contentDiffers =
+            cloudRow.title !== tabToSave.title ||
+            cloudRow.content !== tabToSave.content ||
+            cloudRow.language !== tabToSave.language ||
+            cloudRow.position !== tabToSave.position;
 
-        if (remoteChangedSinceMeta && contentDiffers) {
-          const remoteTime = new Date(cloudUpdatedAt).getTime();
-          const localTime = new Date(tabToSave.updated_at).getTime();
+          if (remoteChangedSinceMeta && contentDiffers) {
+            const remoteTime = new Date(cloudUpdatedAt).getTime();
+            const localTime = new Date(tabToSave.updated_at).getTime();
 
-          if (remoteTime >= localTime) {
-            const conflictTitle = `conflict-${tabToSave.title}`;
-            const conflictCopy: NoteTab = {
-              ...tabToSave,
-              id: generateId(),
-              title: conflictTitle,
-              position: Math.max(0, ...tabsRef.current.map((x) => x.position)) + 1,
-              updated_at: new Date().toISOString(),
-              deleted_at: null,
-            };
+            if (remoteTime >= localTime) {
+              const conflictTitle = `conflict-${tabToSave.title}`;
+              const conflictCopy: NoteTab = {
+                ...tabToSave,
+                id: generateId(),
+                title: conflictTitle,
+                position: Math.max(0, ...tabsRef.current.map((x) => x.position)) + 1,
+                updated_at: new Date().toISOString(),
+                deleted_at: null,
+              };
 
-            setTabs((prev) => {
-              const next = [
-                ...prev.map((t) =>
-                  t.id === tabToSave.id
-                    ? {
-                        ...t,
-                        title: cloudRow.title,
-                        content: cloudRow.content,
-                        language: cloudRow.language,
-                        position: cloudRow.position,
-                        updated_at: cloudUpdatedAt,
-                        deleted_at: null,
-                      }
-                    : t
-                ),
-                conflictCopy,
-              ];
-              tabsRef.current = next;
-              return next;
-            });
+              setTabs((prev) => {
+                const next = [
+                  ...prev.map((t) =>
+                    t.id === tabToSave.id
+                      ? {
+                          ...t,
+                          title: cloudRow.title,
+                          content: cloudRow.content,
+                          language: cloudRow.language,
+                          position: cloudRow.position,
+                          updated_at: cloudUpdatedAt,
+                          deleted_at: null,
+                        }
+                      : t
+                  ),
+                  conflictCopy,
+                ];
+                tabsRef.current = next;
+                return next;
+              });
 
-            mutateDirty((s) => {
-              s.delete(tabToSave.id);
-              s.add(conflictCopy.id);
-            });
+              mutateDirty((s) => {
+                s.delete(tabToSave.id);
+                s.add(conflictCopy.id);
+              });
 
-            flushAgainRef.current = true;
+              flushAgainRef.current = true;
 
-            cloudMetaRef.current[tabToSave.id] = {
-              updated_at: cloudUpdatedAt,
-              deleted_at: cloudDeletedAt,
-            };
-            setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
-            setLastDebugEvent(`Konflik: remote menang, lokal -> ${conflictTitle}`);
-            return 'saved';
+              cloudMetaRef.current[tabToSave.id] = {
+                updated_at: cloudUpdatedAt,
+                deleted_at: cloudDeletedAt,
+              };
+              setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
+              setLastDebugEvent(`Konflik: remote menang, lokal -> ${conflictTitle}`);
+              return 'saved';
+            }
           }
         }
       }
@@ -230,6 +318,11 @@ export function useSyncEngine({
         return 'error';
       }
 
+      if (isRestoring) {
+        restoringIdsRef.current.delete(tabToSave.id);
+        removeFromTrash(tabToSave.id);
+      }
+
       cloudMetaRef.current[tabToSave.id] = {
         updated_at: tabToSave.updated_at,
         deleted_at: null,
@@ -238,7 +331,7 @@ export function useSyncEngine({
       mutateDirty((s) => s.delete(tabToSave.id));
       return 'saved';
     },
-    [mutateDirty, mutatePendingDeletes, setTabs, tabsRef]
+    [mutateDirty, mutatePendingDeletes, removeFromTrash, setTabs, tabsRef]
   );
 
   const flushSync = useCallback(async () => {
@@ -261,6 +354,22 @@ export function useSyncEngine({
 
         setSyncStatus('syncing');
 
+        // 0) Hapus permanen antrean
+        for (const id of Array.from(pendingHardDeletesRef.current)) {
+          const { error } = await client
+            .from('notes')
+            .delete()
+            .eq('id', id)
+            .eq('user_id', currentUser.id);
+
+          if (error) {
+            setLastDebugEvent(`Hard-delete gagal: ${error.message}`);
+            break;
+          }
+          mutatePendingHardDeletes((s) => s.delete(id));
+        }
+
+        // 1) Soft delete antrean hapus
         for (const id of Array.from(pendingDeletesRef.current)) {
           const nowIso = new Date().toISOString();
           const { error } = await client
@@ -275,8 +384,14 @@ export function useSyncEngine({
           }
           mutatePendingDeletes((s) => s.delete(id));
           cloudMetaRef.current[id] = { updated_at: nowIso, deleted_at: nowIso };
+          setTrashedTabs((prev) =>
+            prev.map((t) =>
+              t.id === id ? { ...t, deleted_at: nowIso, updated_at: nowIso } : t
+            )
+          );
         }
 
+        // 2) Simpan semua dirty tabs
         const dirtyTabs = tabsRef.current.filter((t) => dirtyIdsRef.current.has(t.id));
         for (const t of dirtyTabs) {
           if (pendingDeletesRef.current.has(t.id)) {
@@ -290,7 +405,11 @@ export function useSyncEngine({
 
         setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
 
-        if (dirtyIdsRef.current.size > 0 || pendingDeletesRef.current.size > 0) {
+        if (
+          dirtyIdsRef.current.size > 0 ||
+          pendingDeletesRef.current.size > 0 ||
+          pendingHardDeletesRef.current.size > 0
+        ) {
           setSyncStatus('error');
         } else {
           setSyncStatus('synced');
@@ -304,10 +423,15 @@ export function useSyncEngine({
     dirtyIdsRef,
     mutateDirty,
     mutatePendingDeletes,
+    mutatePendingHardDeletes,
     pendingDeletesRef,
     performOptimisticSave,
     tabsRef,
   ]);
+
+  useEffect(() => {
+    flushSyncRef.current = flushSync;
+  }, [flushSync]);
 
   useEffect(() => {
     const handler = () => {
@@ -385,6 +509,8 @@ export function useSyncEngine({
             if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
               const incoming = payload.new as NoteTab;
 
+              if (pendingHardDeletesRef.current.has(incoming.id)) return;
+
               cloudMetaRef.current[incoming.id] = {
                 updated_at: incoming.updated_at,
                 deleted_at: incoming.deleted_at ?? null,
@@ -392,6 +518,8 @@ export function useSyncEngine({
               setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
 
               if (incoming.deleted_at) {
+                upsertTrashedTab(incoming);
+
                 const local = tabsRef.current.find((t) => t.id === incoming.id);
                 const deletedTime = new Date(incoming.deleted_at).getTime();
                 let conflictCopy: NoteTab | null = null;
@@ -407,7 +535,7 @@ export function useSyncEngine({
                       title: conflictTitle,
                       content: local.content,
                       language: local.language as LanguageId,
-                      position: Math.max(0, ...tabsRef.current.map((x) => x.position)) + 1,
+                      position: nextTabPosition(tabsRef.current),
                       updated_at: new Date().toISOString(),
                       deleted_at: null,
                     };
@@ -436,6 +564,9 @@ export function useSyncEngine({
                 }
                 return;
               }
+
+              // Tab aktif / dipulihkan dari perangkat lain
+              removeFromTrash(incoming.id);
 
               if (pendingDeletesRef.current.has(incoming.id)) return;
 
@@ -472,6 +603,7 @@ export function useSyncEngine({
               if (!deletedId || pendingDeletesRef.current.has(deletedId)) return;
               delete cloudMetaRef.current[deletedId];
               setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
+              removeFromTrash(deletedId);
               setTabs((prev) => {
                 const filtered = prev.filter((t) => t.id !== deletedId);
                 const next = filtered.length > 0 ? filtered : [createDefaultTab(1)];
@@ -509,21 +641,30 @@ export function useSyncEngine({
         return;
       }
 
-      const existingCloud = (cloudNotes || []) as NoteTab[];
-      const cloudById = new Map(existingCloud.map((n) => [n.id, n]));
+      const existingCloud = ((cloudNotes || []) as NoteTab[]).filter(
+        (n) => !pendingHardDeletesRef.current.has(n.id)
+      );
 
+      const cloudActiveById = new Map<string, NoteTab>();
+      const cloudTrashedById = new Map<string, NoteTab>();
       const nextMeta: Record<string, CloudMeta> = {};
+
       for (const n of existingCloud) {
         nextMeta[n.id] = {
           updated_at: n.updated_at,
           deleted_at: n.deleted_at ?? null,
         };
+        if (n.deleted_at) {
+          cloudTrashedById.set(n.id, n);
+        } else {
+          cloudActiveById.set(n.id, n);
+        }
       }
       cloudMetaRef.current = nextMeta;
       setCloudMetaCount(Object.keys(nextMeta).length);
 
       for (const id of pendingDeletesRef.current) {
-        cloudById.delete(id);
+        cloudActiveById.delete(id);
       }
 
       const merged: NoteTab[] = [];
@@ -566,26 +707,38 @@ export function useSyncEngine({
       for (const t of tabsRef.current) {
         if (pendingDeletesRef.current.has(t.id)) continue;
 
-        const cloud = cloudById.get(t.id);
-        if (cloud) {
-          cloudById.delete(t.id);
-
-          // Tombstone-wins: jangan hidupkan UUID yang sama.
-          if (cloud.deleted_at) {
-            const deletedTime = new Date(cloud.deleted_at).getTime();
+        const cloudTrashed = cloudTrashedById.get(t.id);
+        if (cloudTrashed) {
+          if (restoringIdsRef.current.has(t.id)) {
+            // Restore lokal disengaja -> lokal menang
+            merged.push({ ...t, deleted_at: null });
+            mutateDirty((s) => s.add(t.id));
+          } else {
+            // Tombstone menang
+            const deletedTime = new Date(cloudTrashed.deleted_at || '').getTime();
             const localTime = new Date(t.updated_at).getTime();
-
             if (localTime > deletedTime) {
               pushConflictCopy(t, t.title, maxInitialPos + 1);
             }
             mutateDirty((s) => s.delete(t.id));
             mutatePendingDeletes((s) => s.delete(t.id));
-            continue;
           }
+          continue;
+        }
+
+        const cloud = cloudActiveById.get(t.id);
+        if (cloud) {
+          cloudActiveById.delete(t.id);
 
           if (isSameContent(t, cloud)) {
             merged.push({ ...cloud, deleted_at: null });
             mutateDirty((s) => s.delete(t.id));
+            continue;
+          }
+
+          if (restoringIdsRef.current.has(t.id)) {
+            merged.push({ ...t, deleted_at: null });
+            mutateDirty((s) => s.add(t.id));
             continue;
           }
 
@@ -612,7 +765,7 @@ export function useSyncEngine({
         }
       }
 
-      for (const cloud of cloudById.values()) {
+      for (const cloud of cloudActiveById.values()) {
         if (!cloud.deleted_at) {
           merged.push({ ...cloud, deleted_at: null });
         }
@@ -624,9 +777,39 @@ export function useSyncEngine({
       tabsRef.current = finalTabs;
       setTabs(finalTabs);
 
+      // Gabungkan Tempat Sampah
+      const trashedMap = new Map<string, NoteTab>();
+
+      for (const localTrash of trashedTabsRef.current) {
+        if (pendingHardDeletesRef.current.has(localTrash.id)) continue;
+        if (
+          pendingDeletesRef.current.has(localTrash.id) ||
+          cloudTrashedById.has(localTrash.id)
+        ) {
+          trashedMap.set(localTrash.id, localTrash);
+        }
+      }
+
+      for (const cloudTrash of cloudTrashedById.values()) {
+        trashedMap.set(cloudTrash.id, cloudTrash);
+      }
+
+      const finalTrashed = Array.from(trashedMap.values()).sort((a, b) => {
+        const ta = a.deleted_at ? new Date(a.deleted_at).getTime() : 0;
+        const tb = b.deleted_at ? new Date(b.deleted_at).getTime() : 0;
+        return tb - ta;
+      });
+
+      trashedTabsRef.current = finalTrashed;
+      setTrashedTabs(finalTrashed);
+
       setupRealtime();
 
-      if (dirtyIdsRef.current.size > 0 || pendingDeletesRef.current.size > 0) {
+      if (
+        dirtyIdsRef.current.size > 0 ||
+        pendingDeletesRef.current.size > 0 ||
+        pendingHardDeletesRef.current.size > 0
+      ) {
         await flushSync();
       } else {
         setSyncStatus(navigator.onLine ? 'synced' : 'offline');
@@ -650,6 +833,8 @@ export function useSyncEngine({
     flushSync,
     mutateDirty,
     mutatePendingDeletes,
+    upsertTrashedTab,
+    removeFromTrash,
     dirtyIdsRef,
     pendingDeletesRef,
     setTabs,
@@ -713,17 +898,116 @@ export function useSyncEngine({
     ]
   );
 
+  const restoreTrashedTab = useCallback(
+    (tab: NoteTab) => {
+      restoringIdsRef.current.add(tab.id);
+      mutatePendingDeletes((s) => s.delete(tab.id));
+      mutatePendingHardDeletes((s) => s.delete(tab.id));
+      removeFromTrash(tab.id);
+
+      const restored: NoteTab = {
+        ...tab,
+        deleted_at: null,
+        updated_at: new Date().toISOString(),
+        position: nextTabPosition(tabsRef.current),
+      };
+
+      setTabs((prev) => {
+        const filtered = prev.filter((t) => t.id !== restored.id);
+        const next = [...filtered, restored];
+        tabsRef.current = next;
+        return next;
+      });
+      setActiveTabId(restored.id);
+      mutateDirty((s) => s.add(restored.id));
+
+      if (navigator.onLine && userRef.current) {
+        void flushSyncRef.current();
+      } else {
+        setSyncStatus('offline');
+      }
+      setLastDebugEvent(`Dipulihkan: ${restored.title}`);
+    },
+    [
+      mutateDirty,
+      mutatePendingDeletes,
+      mutatePendingHardDeletes,
+      removeFromTrash,
+      setActiveTabId,
+      setTabs,
+      tabsRef,
+    ]
+  );
+
+  const permanentDeleteTrashedTab = useCallback(
+    (id: string) => {
+      removeFromTrash(id);
+      mutatePendingDeletes((s) => s.delete(id));
+      mutateDirty((s) => s.delete(id));
+      delete cloudMetaRef.current[id];
+      setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
+      mutatePendingHardDeletes((s) => s.add(id));
+      setLastDebugEvent(`Hapus permanen antre: ${id.slice(0, 6)}`);
+
+      if (navigator.onLine && userRef.current) {
+        void flushSyncRef.current();
+      }
+    },
+    [
+      mutateDirty,
+      mutatePendingDeletes,
+      mutatePendingHardDeletes,
+      removeFromTrash,
+    ]
+  );
+
+  const emptyTrash = useCallback(() => {
+    const ids = trashedTabsRef.current.map((t) => t.id);
+    if (ids.length === 0) return;
+
+    setTrashedTabs([]);
+    mutatePendingDeletes((s) => {
+      ids.forEach((id) => s.delete(id));
+    });
+    mutateDirty((s) => {
+      ids.forEach((id) => s.delete(id));
+    });
+    mutatePendingHardDeletes((s) => {
+      ids.forEach((id) => s.add(id));
+    });
+    ids.forEach((id) => {
+      delete cloudMetaRef.current[id];
+    });
+    setCloudMetaCount(Object.keys(cloudMetaRef.current).length);
+    setLastDebugEvent(`Kosongkan sampah: ${ids.length} tab`);
+
+    if (navigator.onLine && userRef.current) {
+      void flushSyncRef.current();
+    }
+  }, [
+    mutateDirty,
+    mutatePendingDeletes,
+    mutatePendingHardDeletes,
+  ]);
+
+  const refreshTrashedTabs = useCallback(() => {
+    if (resyncRef.current) {
+      void resyncRef.current();
+    }
+  }, []);
+
   const handleLogout = useCallback(async () => {
     Object.values(saveTimersRef.current).forEach((t) => clearTimeout(t));
     saveTimersRef.current = {};
     clearDirty();
     mutatePendingDeletes((s) => s.clear());
+    mutatePendingHardDeletes((s) => s.clear());
     cloudMetaRef.current = {};
     setCloudMetaCount(0);
     if (supabase) await supabase.auth.signOut();
     setUser(null);
     setSyncStatus('guest');
-  }, [clearDirty, mutatePendingDeletes, setUser]);
+  }, [clearDirty, mutatePendingDeletes, mutatePendingHardDeletes, setUser]);
 
   return {
     syncStatus,
@@ -738,5 +1022,11 @@ export function useSyncEngine({
     resyncRef,
     handleLogout,
     userRef,
+    trashedTabs,
+    handleTabClosedLocally,
+    restoreTrashedTab,
+    permanentDeleteTrashedTab,
+    emptyTrash,
+    refreshTrashedTabs,
   };
 }
