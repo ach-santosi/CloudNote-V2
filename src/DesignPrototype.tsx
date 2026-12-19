@@ -14,6 +14,7 @@ const initialNotes: Note[] = [
   { id: 3, title: 'note-model.ts', language: 'TypeScript', content: 'type Note = {\n  id: string;\n  title: string;\n  content: string;\n  updatedAt: Date;\n};\n\nfunction createNote(title: string): Note {\n  return {\n    id: crypto.randomUUID(),\n    title,\n    content: "",\n    updatedAt: new Date(),\n  };\n}' },
 ];
 const collections = ['Personal', 'Product ideas', 'Reading list'];
+const nextNoteId = (notes: Note[], trash: Note[]) => Math.max(0, ...notes.map((note) => note.id), ...trash.map((note) => note.id)) + 1;
 
 export default function DesignPrototype() {
   const [notes, setNotes] = useState(initialNotes);
@@ -31,7 +32,7 @@ export default function DesignPrototype() {
   const announce = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2200); };
   const updateContent = (content: string) => setNotes((current) => current.map((note) => note.id === activeId ? { ...note, content, dirty: true } : note));
   const addNote = () => {
-    const id = Math.max(0, ...notes.map((note) => note.id), ...trash.map((note) => note.id)) + 1;
+    const id = nextNoteId(notes, trash);
     const next = { id, title: 'Untitled ' + id, language: 'Plain Text', content: '', dirty: true };
     setNotes((current) => [...current, next]); setActiveId(id); announce('New note created');
   };
@@ -40,7 +41,7 @@ export default function DesignPrototype() {
     if (title?.trim()) setNotes((current) => current.map((item) => item.id === note.id ? { ...item, title: title.trim(), dirty: true } : item));
   };
   const duplicateNote = (note: Note) => {
-    const id = Math.max(0, ...notes.map((item) => item.id)) + 1;
+    const id = nextNoteId(notes, trash);
     setNotes((current) => [...current, { ...note, id, title: note.title + ' copy', dirty: true }]);
     setActiveId(id); announce('Note duplicated');
   };
@@ -67,14 +68,15 @@ export default function DesignPrototype() {
         <button className="cn-workspace-switch"><span className="cn-workspace-avatar">S</span><span><b>Studio workspace</b><small>Personal space</small></span><ChevronDown size={14}/></button>
         <button className="cn-search-trigger" onClick={openSearch}><Search size={15}/><span>Search anything</span><kbd>⌘ K</kbd></button>
         <div className="cn-side-section"><span className="cn-side-label">WORKSPACE</span><button className="cn-side-link selected"><Inbox size={16}/>All notes<span className="cn-side-count">{notes.length}</span></button><button className="cn-side-link" onClick={() => announce('Pinned notes view')}><Sparkles size={16}/>Favorites</button><button className="cn-side-link" onClick={() => setTrashOpen(true)}><Trash2 size={16}/>Trash<span className="cn-side-count">{trash.length || ''}</span></button></div>
-        <div className="cn-side-section cn-collection-section"><div className="cn-side-label-row"><span className="cn-side-label">COLLECTIONS</span><button onClick={() => announce('Collection creation is a prototype interaction')}><Plus size={14}/></button></div>{collections.map((item, index) => <button className="cn-side-link" key={item} onClick={() => announce(item + ' collection')}><Folder size={15}/>{item}<span className="cn-collection-dot dot-{index}"/></button>)}</div>
+        <div className="cn-side-section cn-collection-section"><div className="cn-side-label-row"><span className="cn-side-label">COLLECTIONS</span><button onClick={() => announce('Collection creation is a prototype interaction')}><Plus size={14}/></button></div>{collections.map((item, index) => <button className="cn-side-link" key={item} onClick={() => announce(item + ' collection')}><Folder size={15}/>{item}<span className={'cn-collection-dot dot-' + index}/></button>)}</div>
         <div className="cn-sidebar-bottom"><div className="cn-storage-card"><div className="cn-storage-icon"><Layers3 size={16}/></div><div><b>Your space, in sync</b><span>A little room for every idea.</span></div><ArrowUpRight size={14}/></div><button className="cn-side-link" onClick={() => announce('Settings are available in the main app')}><Settings2 size={16}/>Settings</button><button className="cn-profile-row"><span className="cn-profile-avatar">A</span><span><b>Alex Morgan</b><small>Free workspace</small></span><MoreHorizontal size={17}/></button></div>
       </aside>
 
+      {sidebarOpen && <button className="cn-sidebar-backdrop" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}/>}
       <section className="cn-main">
         <header className="cn-header">
-          <div className="cn-header-left"><button className="cn-rail-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} title="Toggle sidebar"><PanelLeftClose size={17}/></button><span className="cn-header-divider"/><span className="cn-header-context">All notes</span><span className="cn-header-slash">/</span><span className="cn-header-current">{active.title}</span></div>
-          <div className="cn-header-actions"><span className="cn-save-state"><i/>All changes saved</span><button className="cn-header-icon" onClick={() => setDark(!dark)} title="Toggle theme">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button><button className="cn-header-icon" onClick={() => announce('Help center')} title="Help"><CircleHelp size={17}/></button><button className="cn-new-button" onClick={addNote}><Plus size={16}/><span>New note</span></button></div>
+          <div className="cn-header-left"><button className="cn-rail-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} title="Toggle sidebar" aria-label="Toggle sidebar"><PanelLeftClose size={17}/></button><span className="cn-header-divider"/><span className="cn-header-context">All notes</span><span className="cn-header-slash">/</span><span className="cn-header-current">{active.title}</span></div>
+          <div className="cn-header-actions"><span className={'cn-save-state ' + (active.dirty ? 'is-dirty' : '')}><i/>{active.dirty ? 'Unsaved changes' : 'All changes saved'}</span><button className="cn-header-icon" onClick={() => setDark(!dark)} title="Toggle theme">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button><button className="cn-header-icon" onClick={() => announce('Help center')} title="Help"><CircleHelp size={17}/></button><button className="cn-new-button" onClick={addNote}><Plus size={16}/><span>New note</span></button></div>
         </header>
 
         <main className="cn-workspace">
@@ -85,7 +87,7 @@ export default function DesignPrototype() {
               <input className="cn-title-input" aria-label="Note title" value={active.title} onChange={(event) => setNotes((current) => current.map((note) => note.id === activeId ? { ...note, title: event.target.value, dirty: true } : note))}/>
               <div className="cn-title-underline"/>
               <textarea ref={editorRef} aria-label="Document editor prototype" spellCheck={false} value={active.content} onChange={(event) => updateContent(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); savePreview(); } if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); } }} className="cn-editor-text" placeholder="Start with a thought..."/>
-              <div className="cn-paper-footer"><span><Command size={12}/> <b>S</b> to save</span><span>Autosaved locally in this preview</span></div>
+              <div className="cn-paper-footer"><span><Command size={12}/> <b>S</b> to save</span><span>{active.dirty ? 'Unsaved changes in this preview' : 'Saved in this preview'}</span></div>
             </div>
           </div>
           <aside className="cn-inspector"><div className="cn-inspector-heading"><span>YOUR NOTES</span><button onClick={addNote}><Plus size={15}/></button></div><div className="cn-note-list">{notes.map((note, index) => <button key={note.id} className={'cn-note-card ' + (activeId === note.id ? 'active' : '')} onClick={() => setActiveId(note.id)}><span className="cn-note-card-icon">{note.language === 'TypeScript' ? <FileCode2 size={15}/> : <FileText size={15}/>}</span><span className="cn-note-card-copy"><b>{note.title}</b><small>{note.content.replace(/\s+/g, ' ').slice(0, 56) || 'An empty note'}</small><em>{index === 0 ? 'Just now' : index === 1 ? 'Yesterday' : 'Last week'}</em></span>{note.dirty && <i className="cn-note-dirty"/>}</button>)}</div><div className="cn-inspector-bottom"><button onClick={() => removeNote(active)}><Trash2 size={14}/>Move to trash</button><button onClick={exportText}><ArrowDownToLine size={14}/>Export note</button></div></aside>
