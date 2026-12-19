@@ -52,5 +52,5 @@
     "node": "26.x"
   },
   "packageManager": "npm@11.21.3",
-  "description": "CloudNote V2 — modern cloud-synced notes editor"
+  "description": "CloudNote V2 — cloud-synced notes and lightweight code editor"
 }
