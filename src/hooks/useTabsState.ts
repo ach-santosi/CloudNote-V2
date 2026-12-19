@@ -5,59 +5,101 @@ import {
   ACTIVE_TAB_KEY,
   MANUAL_LANG_KEY,
   PENDING_DELETES_KEY,
+  getScopedStorageKey,
 } from '../lib/constants';
 import { createDefaultTab } from '../utils/tabs';
 
-export function useTabsState() {
-  const [tabs, setTabs] = useState<NoteTab[]>(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const active = parsed.filter((t: NoteTab) => !t.deleted_at);
-          if (active.length > 0) return active;
-        }
+const readTabs = (key: string): NoteTab[] => {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const active = parsed.filter((tab: NoteTab) => !tab.deleted_at);
+        if (active.length > 0) return active;
       }
-    } catch {}
-    return [createDefaultTab(1)];
-  });
+    }
+  } catch {}
+  return [createDefaultTab(1)];
+};
 
-  const [activeTabId, setActiveTabId] = useState<string>(() => {
-    return localStorage.getItem(ACTIVE_TAB_KEY) || '';
-  });
+const readStringArray = (key: string): string[] => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')
+      ? parsed
+      : [];
+  } catch {
+    return [];
+  }
+};
 
+const readManualLanguages = (key: string): Record<string, boolean> => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+export function useTabsState(storageScope = 'guest') {
+  const scopedKey = (key: string) => getScopedStorageKey(key, storageScope);
+  const [tabs, setTabs] = useState<NoteTab[]>(() =>
+    readTabs(scopedKey(LOCAL_STORAGE_KEY))
+  );
+  const [activeTabId, setActiveTabId] = useState<string>(() =>
+    localStorage.getItem(scopedKey(ACTIVE_TAB_KEY)) || ''
+  );
   const [dirtyIds, setDirtyIds] = useState<string[]>([]);
   const dirtyIdsRef = useRef<Set<string>>(new Set());
-
-  const [pendingDeletesList, setPendingDeletesList] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(PENDING_DELETES_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [];
-  });
-
-  const pendingDeletesRef = useRef<Set<string>>(new Set(pendingDeletesList));
-
+  const initialPendingDeletes = readStringArray(scopedKey(PENDING_DELETES_KEY));
+  const [pendingDeletesList, setPendingDeletesList] = useState<string[]>(
+    initialPendingDeletes
+  );
+  const pendingDeletesRef = useRef<Set<string>>(new Set(initialPendingDeletes));
   const manualLangRef = useRef<Record<string, boolean>>(
-    (() => {
-      try {
-        return JSON.parse(localStorage.getItem(MANUAL_LANG_KEY) || '{}');
-      } catch {
-        return {};
-      }
-    })()
+    readManualLanguages(scopedKey(MANUAL_LANG_KEY))
+  );
+  const tabsRef = useRef<NoteTab[]>(tabs);
+  const storageScopeRef = useRef(storageScope);
+  const skipNextPersistRef = useRef(false);
+
+  const activeTab = useMemo(
+    () => tabs.find((tab) => tab.id === activeTabId) || tabs[0],
+    [tabs, activeTabId]
   );
 
-  const tabsRef = useRef<NoteTab[]>(tabs);
+  // Switch the in-memory workspace and every local queue as one account-scoped unit.
+  useEffect(() => {
+    if (storageScopeRef.current === storageScope) return;
 
-  const activeTab = useMemo(() => {
-    return tabs.find((t) => t.id === activeTabId) || tabs[0];
-  }, [tabs, activeTabId]);
+    const previousScope = storageScopeRef.current;
+    try {
+      localStorage.setItem(
+        getScopedStorageKey(LOCAL_STORAGE_KEY, previousScope),
+        JSON.stringify(tabsRef.current.filter((tab) => !tab.deleted_at))
+      );
+    } catch {}
+
+    const nextTabs = readTabs(scopedKey(LOCAL_STORAGE_KEY));
+    const nextActiveId = localStorage.getItem(scopedKey(ACTIVE_TAB_KEY)) || '';
+    const nextPendingDeletes = readStringArray(scopedKey(PENDING_DELETES_KEY));
+
+    storageScopeRef.current = storageScope;
+    tabsRef.current = nextTabs;
+    dirtyIdsRef.current.clear();
+    pendingDeletesRef.current = new Set(nextPendingDeletes);
+    manualLangRef.current = readManualLanguages(scopedKey(MANUAL_LANG_KEY));
+    skipNextPersistRef.current = true;
+
+    setTabs(nextTabs);
+    setActiveTabId(nextActiveId);
+    setDirtyIds([]);
+    setPendingDeletesList(nextPendingDeletes);
+  }, [storageScope]);
 
   useEffect(() => {
     tabsRef.current = tabs;
@@ -70,10 +112,17 @@ export function useTabsState() {
   }, [activeTab, activeTabId]);
 
   useEffect(() => {
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
     const write = () => {
       try {
-        const activeTabs = tabsRef.current.filter((t) => !t.deleted_at);
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(activeTabs));
+        const activeTabs = tabsRef.current.filter((tab) => !tab.deleted_at);
+        localStorage.setItem(
+          scopedKey(LOCAL_STORAGE_KEY),
+          JSON.stringify(activeTabs)
+        );
       } catch {}
     };
     const timer = setTimeout(write, 400);
@@ -82,32 +131,46 @@ export function useTabsState() {
       clearTimeout(timer);
       window.removeEventListener('pagehide', write);
     };
-  }, [tabs]);
+  }, [tabs, storageScope]);
 
   useEffect(() => {
-    if (activeTabId) localStorage.setItem(ACTIVE_TAB_KEY, activeTabId);
-  }, [activeTabId]);
+    if (activeTabId) {
+      localStorage.setItem(scopedKey(ACTIVE_TAB_KEY), activeTabId);
+    }
+  }, [activeTabId, storageScope]);
 
-  const mutateDirty = useCallback((fn: (s: Set<string>) => void) => {
+  const mutateDirty = useCallback((fn: (set: Set<string>) => void) => {
     fn(dirtyIdsRef.current);
     setDirtyIds(Array.from(dirtyIdsRef.current));
   }, []);
 
-  const mutatePendingDeletes = useCallback((fn: (s: Set<string>) => void) => {
-    fn(pendingDeletesRef.current);
-    const arr = Array.from(pendingDeletesRef.current);
-    setPendingDeletesList(arr);
-    try {
-      localStorage.setItem(PENDING_DELETES_KEY, JSON.stringify(arr));
-    } catch {}
-  }, []);
+  const mutatePendingDeletes = useCallback(
+    (fn: (set: Set<string>) => void) => {
+      fn(pendingDeletesRef.current);
+      const values = Array.from(pendingDeletesRef.current);
+      setPendingDeletesList(values);
+      try {
+        localStorage.setItem(
+          scopedKey(PENDING_DELETES_KEY),
+          JSON.stringify(values)
+        );
+      } catch {}
+    },
+    [storageScope]
+  );
 
-  const markManualLanguage = useCallback((id: string) => {
-    manualLangRef.current[id] = true;
-    try {
-      localStorage.setItem(MANUAL_LANG_KEY, JSON.stringify(manualLangRef.current));
-    } catch {}
-  }, []);
+  const markManualLanguage = useCallback(
+    (id: string) => {
+      manualLangRef.current[id] = true;
+      try {
+        localStorage.setItem(
+          scopedKey(MANUAL_LANG_KEY),
+          JSON.stringify(manualLangRef.current)
+        );
+      } catch {}
+    },
+    [storageScope]
+  );
 
   const clearDirty = useCallback(() => {
     dirtyIdsRef.current.clear();
