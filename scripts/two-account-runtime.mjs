@@ -86,33 +86,75 @@ async function createTestNote(content) {
   }
 }
 
-async function closeTestNote(expectedContent) {
-  const editor = page.locator('.cm-content[contenteditable="true"]');
-  const activeContent = await editor.innerText();
-  if (!activeContent.includes(expectedContent)) {
-    throw new Error('Refusing to close a tab that does not contain the expected E2E marker');
+async function cleanupE2ETabsForCurrentAccount() {
+  const testTabIds = await page.evaluate(() => {
+    const authKey = Object.keys(localStorage).find(
+      (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
+    );
+    if (!authKey) throw new Error('Could not locate the active Supabase session for test cleanup');
+
+    const session = JSON.parse(localStorage.getItem(authKey) || '{}');
+    const userId = session.user?.id;
+    if (!userId) throw new Error('Could not resolve the signed-in user for test cleanup');
+
+    const tabsKey = `cloudpad_tabs_v1:${encodeURIComponent(userId)}`;
+    const tabs = JSON.parse(localStorage.getItem(tabsKey) || '[]');
+    if (!Array.isArray(tabs)) throw new Error('Account tab storage is not an array');
+
+    return tabs
+      .filter((tab) =>
+        typeof tab.content === 'string' &&
+        /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB]$/.test(tab.content)
+      )
+      .map((tab) => tab.id)
+      .filter((id) => typeof id === 'string');
+  });
+
+  if (testTabIds.length === 0) return;
+
+  await page.locator('.flex.sm\\:hidden button').first().click();
+  for (const tabId of testTabIds) {
+    const row = page.locator(
+      `.fixed.inset-0.z-50 [data-tab-id="${tabId}"]`
+    );
+    if (await row.count() !== 1) {
+      throw new Error(`Could not uniquely locate E2E tab ${tabId} for cleanup`);
+    }
+    const closeButton = row.getByTitle('Close');
+    if (await closeButton.count() !== 1) {
+      throw new Error(`E2E tab ${tabId} cannot be safely closed`);
+    }
+    await closeButton.click();
+    await page.waitForTimeout(700);
   }
 
-  const mobileTabButton = page.locator('.flex.sm\\:hidden button').first();
-  await mobileTabButton.click();
-
-  const activeTabRow = page.locator(
-    '.fixed.inset-0.z-50 .mt-2 > div[class*="border-blue-500/40"]'
-  );
-  const closeButton = activeTabRow.getByTitle('Close');
-  if (await closeButton.count() !== 1) {
-    throw new Error(`Could not uniquely identify the E2E tab to clean up: ${activeTabName}`);
-  }
-  await closeButton.click();
   await page.getByRole('button', { name: 'Tutup daftar tab' }).click();
   await page.locator('.fixed.inset-0.z-50').waitFor({ state: 'detached' });
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1500);
 
-  if ((await editor.innerText()).includes(expectedContent)) {
-    throw new Error('E2E marker remained in the editor after closing its tab');
+  const remainingIds = await page.evaluate(() => {
+    const authKey = Object.keys(localStorage).find(
+      (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
+    );
+    const session = JSON.parse(localStorage.getItem(authKey || '') || '{}');
+    const userId = session.user?.id;
+    if (!userId) return ['missing-session'];
+    const tabs = JSON.parse(
+      localStorage.getItem(`cloudpad_tabs_v1:${encodeURIComponent(userId)}`) || '[]'
+    );
+    return Array.isArray(tabs)
+      ? tabs
+          .filter((tab) =>
+            typeof tab.content === 'string' &&
+            /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB]$/.test(tab.content)
+          )
+          .map((tab) => tab.id)
+      : ['invalid-tabs'];
+  });
+  if (remainingIds.length > 0) {
+    throw new Error(`E2E tab cleanup incomplete; remaining test tabs: ${remainingIds.join(', ')}`);
   }
 }
-
 async function assertAbsent(content, accountLabel) {
   if ((await page.locator('.cm-content').innerText()).includes(content)) {
     throw new Error(`Cross-account data leak: ${accountLabel} can see the other account's note`);
@@ -123,6 +165,7 @@ try {
   await page.goto(process.env.BASE_URL, { waitUntil: 'networkidle' });
 
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
+  await cleanupE2ETabsForCurrentAccount();
   await createTestNote(contentA);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -134,6 +177,7 @@ try {
   await login(process.env.ACCOUNT_B_EMAIL, process.env.ACCOUNT_B_PASSWORD);
   await page.waitForTimeout(1200);
   await assertAbsent(contentA, 'Account B');
+  await cleanupE2ETabsForCurrentAccount();
   await createTestNote(contentB);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -141,12 +185,12 @@ try {
     throw new Error('Account B test note did not survive reload');
   }
 
-  await closeTestNote(contentB);
+  await cleanupE2ETabsForCurrentAccount();
   await logoutSafely();
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
   await page.waitForTimeout(1200);
   await assertAbsent(contentB, 'Account A');
-  await closeTestNote(contentA);
+  await cleanupE2ETabsForCurrentAccount();
 
   console.log('PASS: account A/B isolation, switching, reload persistence, and test-tab cleanup.');
 } finally {
