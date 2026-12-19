@@ -75,6 +75,7 @@ export function useSyncEngine({
   const flushSyncRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
+    if (storageScopeRef.current !== storageScope) return;
     trashedTabsRef.current = trashedTabs;
     try {
       localStorage.setItem(
