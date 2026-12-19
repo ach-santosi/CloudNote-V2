@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlignLeft, Archive, ArrowDownToLine, Check, ChevronRight, Code2,
-  Command, FilePlus2, FileText, Folder, Hash, Layers, Menu, Moon,
+  Command, FilePlus2, FileText, Folder, Layers, Menu, Moon,
   MoreHorizontal, Plus, Search, Settings2, Sun, Trash2, X,
 } from 'lucide-react';
 import './design-prototype.css';
