@@ -10,26 +10,52 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  font-family: 'Inter', system-ui, sans-serif;
+  background: #f7f7f5;
+  color: #1c1c1a;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-/* CodeMirror Full Height & Custom Font */
+html.dark,
+html.dark body {
+  background: #10100f;
+  color: #f3f3ef;
+}
+
 .cm-editor {
   height: 100% !important;
-  font-family: 'JetBrains Mono', monospace !important;
+  background: #f7f7f5 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+}
+
+html.dark .cm-editor {
+  background: #10100f !important;
 }
 
 .cm-scroller {
   overflow: auto !important;
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
   -webkit-overflow-scrolling: touch;
 }
 
 .cm-content {
-  padding-bottom: 40vh !important;
+  padding-bottom: 28vh !important;
 }
 
-/* Custom Slim Scrollbar */
+.cm-gutters {
+  background: transparent !important;
+  border-right: none !important;
+  color: #b0b0a8 !important;
+}
+
+html.dark .cm-gutters {
+  color: #5e5e58 !important;
+}
+
+.cm-activeLineGutter,
+.cm-activeLine {
+  background: transparent !important;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -39,8 +65,8 @@ body,
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -48,10 +74,36 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(120, 120, 112, 0.28);
   border-radius: 9999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+@layer components {
+  .icon-btn {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#6f6f68] transition hover:bg-black/[0.05] hover:text-[#1c1c1a] dark:text-[#a7a79f] dark:hover:bg-white/[0.06] dark:hover:text-white;
+  }
+
+  .icon-btn[data-on='true'] {
+    @apply bg-black/[0.06] text-[#1c1c1a] dark:bg-white/[0.08] dark:text-white;
+  }
+
+  .modal-card {
+    @apply w-full overflow-hidden border border-black/[0.08] bg-[#fbfbfa] text-[#1c1c1a] shadow-2xl shadow-black/10 dark:border-white/[0.08] dark:bg-[#161615] dark:text-[#f3f3ef];
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-black/10 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-[#a3a39b] focus:border-black/30 dark:border-white/10 dark:focus:border-white/30;
+  }
+
+  .btn-solid {
+    @apply rounded-lg bg-[#1c1c1a] px-3 py-2 text-sm font-medium text-white transition hover:bg-black disabled:opacity-40 dark:bg-[#f3f3ef] dark:text-[#1c1c1a] dark:hover:bg-white;
+  }
+
+  .btn-quiet {
+    @apply rounded-lg px-3 py-2 text-sm text-[#5f5f58] transition hover:bg-black/[0.05] dark:text-[#c8c8c0] dark:hover:bg-white/[0.06];
+  }
+
+  .btn-danger {
+    @apply rounded-lg px-3 py-2 text-sm text-[#9b3a32] transition hover:bg-[#9b3a32]/10 dark:text-[#f0b4ae];
+  }
 }
