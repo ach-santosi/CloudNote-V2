@@ -334,6 +334,7 @@ export default function App() {
         user={user}
         isRecoveryMode={isRecoveryMode}
         onRecoveryDone={clearRecoveryMode}
+        onLogout={sync.handleLogout}
       />
     </div>
   );
