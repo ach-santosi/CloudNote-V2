@@ -61,6 +61,7 @@ export function useSyncEngine({
     }
   }, [storageScope]);
   const [trashedTabs, setTrashedTabs] = useState<NoteTab[]>(() => readTrashedTabs());
+  const storageScopeRef = useRef(storageScope);
 
   const trashedTabsRef = useRef<NoteTab[]>(trashedTabs);
   const pendingHardDeletesRef = useRef<Set<string>>(new Set());
@@ -85,7 +86,6 @@ export function useSyncEngine({
     } catch {}
   }, [trashedTabs, storageScope]);
 
-  const storageScopeRef = useRef(storageScope);
   useEffect(() => {
     if (storageScopeRef.current === storageScope) return;
     storageScopeRef.current = storageScope;
