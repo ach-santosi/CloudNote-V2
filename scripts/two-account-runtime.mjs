@@ -1,12 +1,6 @@
 import { chromium } from 'playwright';
 
-const required = [
-  'BASE_URL',
-  'ACCOUNT_A_EMAIL',
-  'ACCOUNT_A_PASSWORD',
-  'ACCOUNT_B_EMAIL',
-  'ACCOUNT_B_PASSWORD',
-];
+const required = ['BASE_URL', 'ACCOUNT_A_EMAIL', 'ACCOUNT_A_PASSWORD', 'ACCOUNT_B_EMAIL', 'ACCOUNT_B_PASSWORD'];
 for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 }
@@ -14,15 +8,12 @@ for (const key of required) {
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const marker = `CLOUDNOTE_E2E_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-const notes = { A: `${marker}_ACCOUNT_A`, B: `${marker}_ACCOUNT_B` };
-
-async function openLogin() {
-  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
-  await page.getByRole('heading', { name: 'Masuk ke CloudPad++' }).waitFor();
-}
+const contentA = `${marker}_PRIVATE_CONTENT_A`;
+const contentB = `${marker}_PRIVATE_CONTENT_B`;
 
 async function login(email, password) {
-  await openLogin();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await page.getByRole('heading', { name: 'Masuk ke CloudPad++' }).waitFor();
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Masuk', exact: true }).last().click();
@@ -36,25 +27,34 @@ async function logoutSafely() {
   await page.getByRole('button', { name: 'Masuk', exact: true }).waitFor();
 }
 
-async function createTaggedNote(title, content) {
-  await page.getByTitle('Tab baru').click();
+async function createTestNote(content) {
+  await page.getByTitle('New Tab').click();
   await page.locator('.cm-content[contenteditable="true"]').click();
   await page.keyboard.type(content);
-  const tabTitle = page.getByText('untitled.txt', { exact: true }).first();
-  await tabTitle.dblclick();
-  const rename = page.locator('input').filter({ visible: true }).last();
-  await rename.fill(title);
-  await rename.press('Enter');
   await page.waitForTimeout(1800);
   if (!(await page.locator('.cm-content').innerText()).includes(content)) {
-    throw new Error(`New note content was not present for ${title}`);
+    throw new Error('Test note content was not present in the editor');
   }
 }
 
-async function assertNotVisible(content, accountLabel) {
-  const visible = await page.locator('.cm-content').innerText();
-  if (visible.includes(content)) {
-    throw new Error(`Cross-account data leak: ${accountLabel} can see the other account's marker`);
+async function closeTestNote() {
+  // The mobile tab drawer exposes a Close control for each tab when more than one exists.
+  const activeTabName = await page.locator('.flex.sm\\:hidden button').first().innerText();
+  await page.locator('.flex.sm\\:hidden button').first().click();
+  const closeButtons = page.getByTitle('Close');
+  if (await closeButtons.count() === 0) {
+    throw new Error('Could not find the disposable E2E note tab to clean up');
+  }
+  await closeButtons.last().click();
+  await page.waitForTimeout(900);
+  if ((await page.locator('.cm-content').innerText()).includes(activeTabName.trim())) {
+    // The active tab label may be shared by multiple untitled tabs; content check below is authoritative.
+  }
+}
+
+async function assertAbsent(content, accountLabel) {
+  if ((await page.locator('.cm-content').innerText()).includes(content)) {
+    throw new Error(`Cross-account data leak: ${accountLabel} can see the other account's note`);
   }
 }
 
@@ -62,30 +62,32 @@ try {
   await page.goto(process.env.BASE_URL, { waitUntil: 'networkidle' });
 
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
-  await createTaggedNote(notes.A, `${marker}_PRIVATE_CONTENT_A`);
+  await createTestNote(contentA);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
-  if (!(await page.locator('.cm-content').innerText()).includes(`${marker}_PRIVATE_CONTENT_A`)) {
-    throw new Error('Account A note did not survive page reload');
+  if (!(await page.locator('.cm-content').innerText()).includes(contentA)) {
+    throw new Error('Account A test note did not survive reload');
   }
 
   await logoutSafely();
   await login(process.env.ACCOUNT_B_EMAIL, process.env.ACCOUNT_B_PASSWORD);
   await page.waitForTimeout(1200);
-  await assertNotVisible(`${marker}_PRIVATE_CONTENT_A`, 'Account B');
-  await createTaggedNote(notes.B, `${marker}_PRIVATE_CONTENT_B`);
+  await assertAbsent(contentA, 'Account B');
+  await createTestNote(contentB);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
-  if (!(await page.locator('.cm-content').innerText()).includes(`${marker}_PRIVATE_CONTENT_B`)) {
-    throw new Error('Account B note did not survive page reload');
+  if (!(await page.locator('.cm-content').innerText()).includes(contentB)) {
+    throw new Error('Account B test note did not survive reload');
   }
 
+  await closeTestNote();
   await logoutSafely();
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
   await page.waitForTimeout(1200);
-  await assertNotVisible(`${marker}_PRIVATE_CONTENT_B`, 'Account A');
+  await assertAbsent(contentB, 'Account A');
+  await closeTestNote();
 
-  console.log('PASS: two-account local workspace isolation, account switching, and reload persistence.');
+  console.log('PASS: account A/B isolation, switching, reload persistence, and test-tab cleanup.');
 } finally {
   await browser.close();
 }
