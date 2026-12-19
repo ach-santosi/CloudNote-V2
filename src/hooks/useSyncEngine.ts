@@ -11,6 +11,7 @@ import type { NoteTab, SyncStatus, LanguageId, CloudMeta, CloudNoteRow } from '.
 import { supabase } from '../lib/supabase';
 import { generateId } from '../utils/id';
 import { createDefaultTab, isSameContent, nextTabPosition } from '../utils/tabs';
+import { getScopedStorageKey } from '../lib/constants';
 
 const TRASH_STORAGE_KEY = 'cloudpad_trash_v1';
 const PENDING_HARD_DELETES_KEY = 'cloudpad_pending_hard_deletes_v1';
@@ -27,6 +28,7 @@ interface UseSyncEngineParams {
   clearDirty: () => void;
   pendingDeletesRef: { current: Set<string> };
   mutatePendingDeletes: (fn: (s: Set<string>) => void) => void;
+  storageScope: string;
 }
 
 export function useSyncEngine({
@@ -40,22 +42,25 @@ export function useSyncEngine({
   clearDirty,
   pendingDeletesRef,
   mutatePendingDeletes,
+  storageScope,
 }: UseSyncEngineParams) {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('guest');
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [cloudMetaCount, setCloudMetaCount] = useState<number>(0);
   const [lastDebugEvent, setLastDebugEvent] = useState<string>('');
 
-  const [trashedTabs, setTrashedTabs] = useState<NoteTab[]>(() => {
+  const readTrashedTabs = useCallback((): NoteTab[] => {
     try {
-      const raw = localStorage.getItem(TRASH_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed as NoteTab[];
-      }
-    } catch {}
-    return [];
-  });
+      const raw = localStorage.getItem(
+        getScopedStorageKey(TRASH_STORAGE_KEY, storageScope)
+      );
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? (parsed as NoteTab[]) : [];
+    } catch {
+      return [];
+    }
+  }, [storageScope]);
+  const [trashedTabs, setTrashedTabs] = useState<NoteTab[]>(() => readTrashedTabs());
 
   const trashedTabsRef = useRef<NoteTab[]>(trashedTabs);
   const pendingHardDeletesRef = useRef<Set<string>>(new Set());
@@ -72,13 +77,41 @@ export function useSyncEngine({
   useEffect(() => {
     trashedTabsRef.current = trashedTabs;
     try {
-      localStorage.setItem(TRASH_STORAGE_KEY, JSON.stringify(trashedTabs));
+      localStorage.setItem(
+        getScopedStorageKey(TRASH_STORAGE_KEY, storageScope),
+        JSON.stringify(trashedTabs)
+      );
     } catch {}
-  }, [trashedTabs]);
+  }, [trashedTabs, storageScope]);
+
+  const storageScopeRef = useRef(storageScope);
+  useEffect(() => {
+    if (storageScopeRef.current === storageScope) return;
+    storageScopeRef.current = storageScope;
+    const nextTrash = readTrashedTabs();
+    trashedTabsRef.current = nextTrash;
+    pendingHardDeletesRef.current.clear();
+    try {
+      const raw = localStorage.getItem(
+        getScopedStorageKey(PENDING_HARD_DELETES_KEY, storageScope)
+      );
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        pendingHardDeletesRef.current = new Set(
+          parsed.filter((id): id is string => typeof id === 'string')
+        );
+      }
+    } catch {}
+    cloudMetaRef.current = {};
+    setCloudMetaCount(0);
+    setTrashedTabs(nextTrash);
+  }, [storageScope, readTrashedTabs]);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(PENDING_HARD_DELETES_KEY);
+      const raw = localStorage.getItem(
+        getScopedStorageKey(PENDING_HARD_DELETES_KEY, storageScope)
+      );
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -100,17 +133,17 @@ export function useSyncEngine({
     return () => {
       Object.values(timers).forEach((t) => clearTimeout(t));
     };
-  }, []);
+  }, [storageScope]);
 
   const mutatePendingHardDeletes = useCallback((fn: (s: Set<string>) => void) => {
     fn(pendingHardDeletesRef.current);
     try {
       localStorage.setItem(
-        PENDING_HARD_DELETES_KEY,
+        getScopedStorageKey(PENDING_HARD_DELETES_KEY, storageScope),
         JSON.stringify(Array.from(pendingHardDeletesRef.current))
       );
     } catch {}
-  }, []);
+  }, [storageScope]);
 
   const clearSaveTimer = useCallback((id: string) => {
     if (saveTimersRef.current[id]) {
@@ -995,17 +1028,42 @@ export function useSyncEngine({
   }, []);
 
   const handleLogout = useCallback(async () => {
-    Object.values(saveTimersRef.current).forEach((t) => clearTimeout(t));
+    Object.values(saveTimersRef.current).forEach((timer) => clearTimeout(timer));
     saveTimersRef.current = {};
-    clearDirty();
-    mutatePendingDeletes((s) => s.clear());
-    mutatePendingHardDeletes((s) => s.clear());
+
+    // Never discard local work queues just to complete sign-out.
+    if (userRef.current) {
+      await flushSyncRef.current();
+      const hasPendingWork =
+        dirtyIdsRef.current.size > 0 ||
+        pendingDeletesRef.current.size > 0 ||
+        pendingHardDeletesRef.current.size > 0;
+      if (hasPendingWork) {
+        window.alert(
+          'Logout dibatalkan karena masih ada perubahan yang belum tersinkron. Periksa koneksi dan status sinkronisasi, lalu coba lagi.'
+        );
+        return;
+      }
+    }
+
     cloudMetaRef.current = {};
     setCloudMetaCount(0);
-    if (supabase) await supabase.auth.signOut();
+    if (supabase) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        window.alert(`Gagal logout: ${error.message}`);
+        return;
+      }
+    }
+    clearDirty();
     setUser(null);
     setSyncStatus('guest');
-  }, [clearDirty, mutatePendingDeletes, mutatePendingHardDeletes, setUser]);
+  }, [
+    clearDirty,
+    dirtyIdsRef,
+    pendingDeletesRef,
+    setUser,
+  ]);
 
   return {
     syncStatus,
