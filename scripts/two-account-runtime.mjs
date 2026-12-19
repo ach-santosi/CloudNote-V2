@@ -8,6 +8,11 @@ for (const key of required) {
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 let lastBrowserDialog = null;
+const logoutConsole = [];
+page.on('console', (message) => {
+  const line = message.text();
+  if (line.includes('[CloudNote logout]')) logoutConsole.push(line);
+});
 page.on('dialog', async (dialog) => {
   lastBrowserDialog = dialog.message();
   await dialog.accept();
@@ -40,7 +45,7 @@ async function logoutSafely() {
       /sync|sinkron|error|offline|gagal|keluar/i.test(line)
     ).slice(-12).join(' | ');
     throw new Error(
-      `Logout did not complete after 60s; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'} Visible sync diagnostics: ${diagnostics || 'none'}`
+      `Logout did not complete after 60s; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'} Logout trace: ${logoutConsole.join(' || ') || 'no logout trace captured'}. Visible sync diagnostics: ${diagnostics || 'none'}`
     );
   }
 }
