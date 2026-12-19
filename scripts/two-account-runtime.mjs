@@ -256,7 +256,7 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale 
     }, { ids: testTrashIds }, { timeout: 30000 });
 
     const modal = page.getByTestId('trash-modal');
-    await modal.getByRole('button', { name: '×' }).click();
+    await modal.getByRole('button', { name: '×' }).first().click();
     await modal.waitFor({ state: 'detached' });
   }
 
