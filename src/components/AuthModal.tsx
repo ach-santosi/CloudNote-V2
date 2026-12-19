@@ -9,6 +9,7 @@ interface AuthModalProps {
   user: User | null;
   isRecoveryMode: boolean;
   onRecoveryDone: () => void;
+  onLogout: () => Promise<boolean>;
 }
 
 type AuthView = 'login' | 'signup' | 'forgot' | 'update-password' | 'account';
@@ -19,6 +20,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   user,
   isRecoveryMode,
   onRecoveryDone,
+  onLogout,
 }) => {
   const [view, setView] = useState<AuthView>('login');
   const [email, setEmail] = useState('');
@@ -233,11 +235,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleLogoutFromModal = async () => {
     resetMessages();
-    if (!supabase) return;
     setLoading(true);
     try {
-      await supabase.auth.signOut();
-      onClose();
+      const loggedOut = await onLogout();
+      if (loggedOut) onClose();
+    } catch (e: unknown) {
+      setError(translateAuthError(e instanceof Error ? e.message : String(e)));
     } finally {
       setLoading(false);
     }
