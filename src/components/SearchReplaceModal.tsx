@@ -32,7 +32,7 @@ function countRegexMatches(
 
   let pattern = opts.regexp
     ? search
-    : search.replace(/[.*+?^${}|[\]\\]/g, '\\$&');
+    : search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   if (opts.wholeWord) pattern = `\\b(?:${pattern})\\b`;
 
@@ -82,7 +82,7 @@ export const SearchReplaceModal: React.FC<SearchReplaceModalProps> = ({
       const selection = view.state.selection.main;
       if (selection.from !== selection.to) {
         const selectedText = view.state.sliceDoc(selection.from, selection.to);
-        if (selectedText && !selectedText.includes('\\n')) initialSearch = selectedText;
+        if (selectedText && !selectedText.includes('\n')) initialSearch = selectedText;
       }
     }
 
