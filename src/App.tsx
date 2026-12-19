@@ -183,7 +183,7 @@ export default function App() {
   );
 
   return (
-    <div className="flex flex-col h-[100dvh] w-full bg-white dark:bg-[#0D1117] text-slate-900 dark:text-slate-100 overflow-hidden">
+    <div className="flex flex-col h-[100dvh] w-full bg-[var(--app-bg)] text-[var(--text)] overflow-hidden">
       <Toolbar
         theme={settings.theme}
         onToggleTheme={settings.toggleTheme}
