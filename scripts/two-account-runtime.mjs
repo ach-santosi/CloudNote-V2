@@ -31,10 +31,17 @@ async function logoutSafely() {
   lastBrowserDialog = null;
   await page.getByRole('button', { name: 'Keluar', exact: true }).click({ force: true });
   try {
-    await page.locator('header button[title="Masuk"]').waitFor({ timeout: 10000 });
+    // Logout first flushes pending cloud work; allow a realistic network window.
+    await page.locator('header button[title="Masuk"]').waitFor({ timeout: 60000 });
   } catch {
     const accountButton = await page.locator('header button').last().getAttribute('title').catch(() => 'unknown');
-    throw new Error(`Logout did not complete; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'}`);
+    const syncStatus = await page.locator('body').innerText().catch(() => '');
+    const diagnostics = syncStatus.split('\\n').filter((line) =>
+      /sync|sinkron|error|offline|gagal|keluar/i.test(line)
+    ).slice(-12).join(' | ');
+    throw new Error(
+      `Logout did not complete after 60s; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'} Visible sync diagnostics: ${diagnostics || 'none'}`
+    );
   }
 }
 
