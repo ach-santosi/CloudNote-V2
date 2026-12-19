@@ -110,6 +110,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                 return (
                   <div
                     key={tab.id}
+                    data-tab-id={tab.id}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2.5 ${
                       isActive
                         ? 'border-blue-500/40 bg-blue-500/10'
