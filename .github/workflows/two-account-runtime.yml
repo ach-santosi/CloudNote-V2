@@ -3,6 +3,7 @@ name: Two-account runtime validation
 on:
   push:
     branches:
+      - main
       - "fix/stage-1-account-data-safety"
   pull_request:
     branches: [main]
