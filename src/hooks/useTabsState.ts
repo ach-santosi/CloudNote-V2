@@ -88,7 +88,10 @@ export function useTabsState(storageScope = 'guest') {
     } catch {}
 
     const nextTabs = readTabs(scopedKey(LOCAL_STORAGE_KEY));
-    const nextActiveId = localStorage.getItem(scopedKey(ACTIVE_TAB_KEY)) || '';
+    const storedActiveId = localStorage.getItem(scopedKey(ACTIVE_TAB_KEY)) || '';
+    const nextActiveId = nextTabs.some((tab) => tab.id === storedActiveId)
+      ? storedActiveId
+      : nextTabs[0]?.id || '';
     const nextPendingDeletes = readStringArray(scopedKey(PENDING_DELETES_KEY));
 
     storageScopeRef.current = storageScope;
