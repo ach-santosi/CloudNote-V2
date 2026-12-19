@@ -69,7 +69,9 @@ export const SearchReplaceModal: React.FC<SearchReplaceModalProps> = ({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const getViewRef = useRef(getView);
+  const onCloseRef = useRef(onClose);
   getViewRef.current = getView;
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -94,14 +96,14 @@ export const SearchReplaceModal: React.FC<SearchReplaceModalProps> = ({
 
     const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 40);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
