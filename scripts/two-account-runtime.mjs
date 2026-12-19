@@ -75,8 +75,13 @@ async function logoutSafely() {
 
 
 async function logoutFromAccountModal(email) {
-  await page.locator(`header button[title="${email}"]`).click();
-  await page.getByRole('heading', { name: 'Akun Saya' }).waitFor();
+  const accountHeading = page.getByRole('heading', { name: 'Akun Saya' });
+  // A blocked logout intentionally leaves the account modal open. Reuse it
+  // on the retry instead of clicking the header through the modal backdrop.
+  if (!(await accountHeading.isVisible().catch(() => false))) {
+    await page.locator(`header button[title="${email}"]`).click();
+  }
+  await accountHeading.waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Logout', exact: true }).click();
 }
 
