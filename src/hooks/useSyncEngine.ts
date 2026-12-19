@@ -1048,8 +1048,6 @@ export function useSyncEngine({
       }
     }
 
-    cloudMetaRef.current = {};
-    setCloudMetaCount(0);
     if (supabase) {
       const { error } = await supabase.auth.signOut();
       if (error) {
@@ -1057,6 +1055,10 @@ export function useSyncEngine({
         return false;
       }
     }
+    // Preserve the cloud metadata baseline if sign-out fails; clear it only
+    // after Supabase confirms that the session has been signed out.
+    cloudMetaRef.current = {};
+    setCloudMetaCount(0);
     clearDirty();
     setUser(null);
     setSyncStatus('guest');
