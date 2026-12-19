@@ -121,7 +121,7 @@ export function useSyncEngine({
         }
       }
     } catch {}
-  }, []);
+  }, [storageScope]);
 
   useEffect(() => {
     userRef.current = user;
