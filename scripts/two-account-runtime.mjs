@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { randomUUID } from 'node:crypto';
 
 const required = ['BASE_URL', 'ACCOUNT_A_EMAIL', 'ACCOUNT_A_PASSWORD', 'ACCOUNT_B_EMAIL', 'ACCOUNT_B_PASSWORD'];
 for (const key of required) {
@@ -134,7 +135,7 @@ async function cleanupE2ETabsForCurrentAccount() {
     return tabs
       .filter((tab) =>
         typeof tab.content === 'string' &&
-        /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB]$/.test(tab.content)
+        /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB](?:\\nCLOUDNOTE_E2E_.*_OFFLINE_PENDING)?$/.test(tab.content)
       )
       .map((tab) => tab.id)
       .filter((id) => typeof id === 'string');
@@ -209,7 +210,7 @@ try {
 
   // Seed only synthetic IDs into this test account's persisted delete queues.
   // Both queue types must prevent logout while offline, without touching real notes.
-  const syntheticDeleteId = '00000000-0000-4000-8000-000000000001';
+  const syntheticDeleteId = randomUUID();
   await page.evaluate((id) => {
     const authKey = Object.keys(localStorage).find(
       (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
@@ -276,7 +277,7 @@ try {
   await assertAbsent(contentB, 'Account A');
   await cleanupE2ETabsForCurrentAccount();
 
-  console.log('PASS: account A/B isolation, switching, reload persistence, and test-tab cleanup.');
+  console.log('PASS: guest/account isolation, account A/B isolation, reload persistence, offline logout guard, delete-queue preservation, and test-tab cleanup.');
 } finally {
   await browser.close();
 }
