@@ -46,7 +46,10 @@ const readManualLanguages = (key: string): Record<string, boolean> => {
 };
 
 export function useTabsState(storageScope = 'guest') {
-  const scopedKey = (key: string) => getScopedStorageKey(key, storageScope);
+  const scopedKey = useCallback(
+    (key: string) => getScopedStorageKey(key, storageScope),
+    [storageScope]
+  );
   const [tabs, setTabs] = useState<NoteTab[]>(() =>
     readTabs(scopedKey(LOCAL_STORAGE_KEY))
   );
@@ -108,7 +111,7 @@ export function useTabsState(storageScope = 'guest') {
     setActiveTabId(nextActiveId);
     setDirtyIds([]);
     setPendingDeletesList(nextPendingDeletes);
-  }, [storageScope]);
+  }, [scopedKey]);
 
   useEffect(() => {
     if (skipNextTabsSyncRef.current) {
@@ -148,7 +151,7 @@ export function useTabsState(storageScope = 'guest') {
       clearTimeout(timer);
       window.removeEventListener('pagehide', write);
     };
-  }, [tabs, storageScope]);
+  }, [tabs, scopedKey]);
 
   useEffect(() => {
     if (skipNextActivePersistRef.current) {
@@ -158,7 +161,7 @@ export function useTabsState(storageScope = 'guest') {
     if (activeTabId) {
       localStorage.setItem(scopedKey(ACTIVE_TAB_KEY), activeTabId);
     }
-  }, [activeTabId, storageScope]);
+  }, [activeTabId, scopedKey]);
 
   const mutateDirty = useCallback((fn: (set: Set<string>) => void) => {
     fn(dirtyIdsRef.current);
@@ -177,7 +180,7 @@ export function useTabsState(storageScope = 'guest') {
         );
       } catch {}
     },
-    [storageScope]
+    [scopedKey]
   );
 
   const markManualLanguage = useCallback(
@@ -190,7 +193,7 @@ export function useTabsState(storageScope = 'guest') {
         );
       } catch {}
     },
-    [storageScope]
+    [scopedKey]
   );
 
   const clearDirty = useCallback(() => {
