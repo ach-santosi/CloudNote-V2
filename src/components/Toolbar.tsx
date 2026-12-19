@@ -166,7 +166,7 @@ export function Toolbar({
           <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
         </button>
         {moreOpen && (
-          <div className="absolute left-0 top-10 z-40 w-48 rounded-xl border border-black/10 bg-[#fbfbfa] p-1 text-sm shadow-xl dark:border-white/10 dark:bg-[#1b1b19]">
+          <div className="absolute left-0 top-10 z-40 w-48 rounded-lg border border-slate-200/90 bg-white p-1.5 text-sm shadow-xl shadow-black/10 dark:border-white/[0.09] dark:bg-[#171b22] dark:shadow-black/30">
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onUndo(); closeMore(); }}>Undo</button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onRedo(); closeMore(); }}>Redo</button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onExportFile(); closeMore(); }}>Unduh</button>
@@ -211,7 +211,7 @@ export function Toolbar({
         <button
           type="button"
           onClick={onOpenAuth}
-          className="ml-1 min-h-10 max-w-[9rem] truncate rounded-xl px-3 text-[12px] text-[#5f5f58] hover:bg-black/[0.05] dark:text-[#d4d4cc] dark:hover:bg-white/[0.06]"
+          className="ml-1 min-h-10 max-w-[9rem] truncate rounded-lg px-3 text-[12px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.07]"
           title={userEmail || 'Masuk'}
         >
           {userEmail ? userEmail.split('@')[0] : 'Masuk'}
