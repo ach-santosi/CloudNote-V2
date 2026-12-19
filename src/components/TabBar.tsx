@@ -93,6 +93,8 @@ export const TabBar: React.FC<TabBarProps> = ({
                   <Plus className="h-3.5 w-3.5" /> Tab Baru
                 </button>
                 <button
+                  type="button"
+                  aria-label="Tutup daftar tab"
                   onClick={() => setMobileDrawerOpen(false)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
                 >
@@ -108,6 +110,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                 return (
                   <div
                     key={tab.id}
+                    data-tab-id={tab.id}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2.5 ${
                       isActive
                         ? 'border-blue-500/40 bg-blue-500/10'

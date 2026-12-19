@@ -100,7 +100,7 @@ export function Toolbar({
   const closeMore = () => setMoreOpen(false);
 
   return (
-    <header className="flex h-12 items-center gap-0.5 border-b border-black/[0.06] bg-[#f7f7f5]/90 px-2 backdrop-blur dark:border-white/[0.06] dark:bg-[#10100f]/90">
+    <header className="relative z-50 flex h-12 items-center gap-0.5 border-b border-black/[0.06] bg-[#f7f7f5]/90 px-2 backdrop-blur dark:border-white/[0.06] dark:bg-[#10100f]/90">
       <input ref={fileInputRef} type="file" onChange={handleFileChange} className="hidden" />
 
       <span className="px-2 text-[13px] font-medium tracking-tight">CloudPad</span>
