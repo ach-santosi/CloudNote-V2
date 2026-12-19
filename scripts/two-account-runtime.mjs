@@ -94,12 +94,11 @@ async function closeTestNote(expectedContent) {
   }
 
   const mobileTabButton = page.locator('.flex.sm\\:hidden button').first();
-  const activeTabName = await mobileTabButton.locator('span').nth(1).innerText();
   await mobileTabButton.click();
 
-  const activeTabRow = page
-    .locator('.fixed.inset-0.z-50 .mt-2 > div')
-    .filter({ hasText: activeTabName });
+  const activeTabRow = page.locator(
+    '.fixed.inset-0.z-50 .mt-2 > div[class*="border-blue-500/40"]'
+  );
   const closeButton = activeTabRow.getByTitle('Close');
   if (await closeButton.count() !== 1) {
     throw new Error(`Could not uniquely identify the E2E tab to clean up: ${activeTabName}`);
