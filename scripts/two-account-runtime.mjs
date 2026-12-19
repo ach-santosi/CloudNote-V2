@@ -193,7 +193,7 @@ async function cleanupE2ETabsForCurrentAccount() {
   return testTabIds;
 }
 async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale = false) {
-  const testTrashIds = await page.waitForFunction((expectedIds) => {
+  const testTrashHandle = await page.waitForFunction((expectedIds) => {
     const authKey = Object.keys(localStorage).find(
       (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
     );
@@ -217,6 +217,8 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale 
     const trashSynced = ids.every((id) => !pending.includes(id));
     return expectedPresent && expectedSynced && trashSynced ? ids : false;
   }, expectedTabIds, { timeout: 30000 });
+  const testTrashIds = await testTrashHandle.jsonValue();
+  await testTrashHandle.dispose();
 
   if (!Array.isArray(testTrashIds)) {
     throw new Error('E2E cleanup could not identify only synthetic test notes');
