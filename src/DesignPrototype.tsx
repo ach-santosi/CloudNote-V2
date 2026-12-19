@@ -1,9 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  AlignLeft, Archive, ArrowDownToLine, ArrowUpRight, Check,
-  ChevronDown, CircleHelp, Command, FileCode2, FilePlus2, FileText,
-  Folder, Inbox, Layers3, MoreHorizontal, Moon, Code2,
-  PanelLeftClose, Plus, Search, Settings2, Sparkles, Sun, Trash2, X,
+  AlignLeft, Archive, ArrowDownToLine, Check, ChevronRight, Code2,
+  Command, FilePlus2, FileText, Folder, Hash, Layers, Menu, Moon,
+  MoreHorizontal, Plus, Search, Settings2, Sun, Trash2, X,
 } from 'lucide-react';
 import './design-prototype.css';
 
@@ -14,158 +13,131 @@ const initialNotes: Note[] = [
   { id: 3, title: 'note-model.ts', language: 'TypeScript', content: 'type Note = {\n  id: string;\n  title: string;\n  content: string;\n  updatedAt: Date;\n};\n\nfunction createNote(title: string): Note {\n  return {\n    id: crypto.randomUUID(),\n    title,\n    content: "",\n    updatedAt: new Date(),\n  };\n}' },
 ];
 const collections = ['Personal', 'Product ideas', 'Reading list'];
-const nextNoteId = (notes: Note[], trash: Note[]) => Math.max(0, ...notes.map((note) => note.id), ...trash.map((note) => note.id)) + 1;
+const nextId = (notes: Note[], trash: Note[]) => Math.max(0, ...notes.map(n => n.id), ...trash.map(n => n.id)) + 1;
 
 export default function DesignPrototype() {
   const [notes, setNotes] = useState(initialNotes);
+  const [trash, setTrash] = useState<Note[]>([]);
   const [activeId, setActiveId] = useState(1);
   const [dark, setDark] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [trash, setTrash] = useState<Note[]>([]);
-  const [editorMode, setEditorMode] = useState<'auto' | 'writing' | 'code' | 'plain'>('auto');
-  const editorRef = useRef<HTMLTextAreaElement>(null);
-  const active = notes.find((note) => note.id === activeId) ?? notes[0];
-  const detectedMode = /^(typescript|javascript|tsx|jsx|python|java|c\+\+|c#|go|rust|sql|html|css|json|bash|shell)$/i.test(active.language) ? 'code' : active.language.toLowerCase() === 'markdown' ? 'writing' : 'plain';
-  const effectiveMode = editorMode === 'auto' ? detectedMode : editorMode;
-  const modeLabel = effectiveMode === 'code' ? 'Code editor' : effectiveMode === 'writing' ? 'Writing' : 'Plain text';
-  const matches = useMemo(() => notes.filter((note) => (note.title + note.content).toLowerCase().includes(query.toLowerCase())), [notes, query]);
-  const announce = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2200); };
-  const updateContent = (content: string) => setNotes((current) => current.map((note) => note.id === activeId ? { ...note, content, dirty: true } : note));
+  const [mode, setMode] = useState<'auto' | 'writing' | 'code' | 'plain'>('auto');
+  const active = notes.find(n => n.id === activeId) ?? notes[0];
+  const detected = /^(typescript|javascript|tsx|jsx|python|java|c\+\+|c#|go|rust|sql|html|css|json|bash|shell)$/i.test(active.language) ? 'code' : active.language.toLowerCase() === 'markdown' ? 'writing' : 'plain';
+  const effective = mode === 'auto' ? detected : mode;
+  const matches = useMemo(() => notes.filter(n => (n.title + n.content).toLowerCase().includes(query.toLowerCase())), [notes, query]);
+  const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2100); };
   const addNote = () => {
-    const id = nextNoteId(notes, trash);
-    const next = { id, title: 'Untitled ' + id, language: 'Plain Text', content: '', dirty: true };
-    setNotes((current) => [...current, next]); setActiveId(id); announce('New note created');
+    const id = nextId(notes, trash);
+    setNotes(current => [...current, { id, title: 'Untitled note', language: 'Plain Text', content: '', dirty: true }]);
+    setActiveId(id);
+    notify('Note created');
   };
-  const renameNote = (note: Note) => {
-    const title = window.prompt('Rename note', note.title);
-    if (title?.trim()) setNotes((current) => current.map((item) => item.id === note.id ? { ...item, title: title.trim(), dirty: true } : item));
-  };
-  const duplicateNote = (note: Note) => {
-    const id = nextNoteId(notes, trash);
-    setNotes((current) => [...current, { ...note, id, title: note.title + ' copy', dirty: true }]);
-    setActiveId(id); announce('Note duplicated');
-  };
-  const removeNote = (note: Note) => {
-    if (notes.length === 1) { announce('Keep at least one note in your workspace'); return; }
-    setTrash((current) => [...current, note]);
-    const next = notes.filter((item) => item.id !== note.id);
-    setNotes(next);
-    if (activeId === note.id) setActiveId(next[0].id);
-    announce('Moved to trash');
-  };
+  const update = (field: 'title' | 'content', value: string) => setNotes(current => current.map(n => n.id === activeId ? { ...n, [field]: value, dirty: true } : n));
   const exportText = () => {
     const blob = new Blob([active.content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = active.title + '.txt'; anchor.click(); URL.revokeObjectURL(url);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url; anchor.download = active.title + '.txt'; anchor.click();
+    URL.revokeObjectURL(url);
   };
-  const savePreview = () => { setNotes((current) => current.map((note) => ({ ...note, dirty: false }))); announce('Preview changes marked as saved'); };
+  const duplicate = () => {
+    const id = nextId(notes, trash);
+    setNotes(current => [...current, { ...active, id, title: active.title + ' copy', dirty: true }]);
+    setActiveId(id); notify('Duplicate created');
+  };
+  const remove = () => {
+    if (notes.length === 1) return notify('Keep at least one note');
+    setTrash(current => [...current, active]);
+    const next = notes.filter(n => n.id !== activeId);
+    setNotes(next); setActiveId(next[0].id); notify('Moved to archive');
+  };
+  const save = () => { setNotes(current => current.map(n => ({ ...n, dirty: false }))); notify('Preview marked as saved'); };
   const openSearch = () => { setSearchOpen(true); setQuery(''); };
 
   return (
-    <div className={'cn-app ' + (dark ? 'theme-dark' : 'theme-light')}>
-      <aside className={'cn-sidebar ' + (sidebarOpen ? '' : 'collapsed')}>
-        <div className="cn-side-brand">
-          <span className="cn-brand-glyph"><AlignLeft size={17}/></span>
-          <span className="cn-brand-name">cloudnote</span>
-          <span className="cn-brand-edition">V2</span>
-          <button className="cn-side-collapse" onClick={() => setSidebarOpen(false)} aria-label="Collapse sidebar"><PanelLeftClose size={15}/></button>
+    <div className={'studio-root ' + (dark ? 'studio-dark' : 'studio-light')}>
+      <header className="studio-top">
+        <div className="studio-identity"><span className="studio-mark"><AlignLeft size={17}/></span><span>cloudnote</span><i>WORKSPACE</i></div>
+        <div className="studio-top-center"><span className="studio-live-dot"/><span>Personal space</span><ChevronRight size={12}/><b>{active.title}</b></div>
+        <div className="studio-top-actions">
+          <span className={'studio-save ' + (active.dirty ? 'pending' : '')}><i/>{active.dirty ? 'Unsaved' : 'Up to date'}</span>
+          <button className="studio-icon-button" onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun size={16}/> : <Moon size={16}/>}</button>
+          <button className="studio-icon-button" onClick={openSearch} aria-label="Search"><Search size={16}/></button>
+          <button className="studio-create" onClick={addNote}><Plus size={15}/><span>New note</span></button>
         </div>
-        <button className="cn-workspace-switch">
-          <span className="cn-workspace-avatar">C</span>
-          <span><b>CloudNote Studio</b><small>Personal workspace</small></span>
-          <ChevronDown size={14}/>
-        </button>
-        <button className="cn-search-trigger" onClick={openSearch}><Search size={15}/><span>Quick search</span><kbd>⌘ K</kbd></button>
-        <div className="cn-side-section">
-          <span className="cn-side-label">LIBRARY</span>
-          <button className="cn-side-link selected"><Inbox size={15}/>All notes<span className="cn-side-count">{notes.length}</span></button>
-          <button className="cn-side-link" onClick={() => announce('Favorites view')}><Sparkles size={15}/>Favorites</button>
-          <button className="cn-side-link" onClick={() => setTrashOpen(true)}><Trash2 size={15}/>Recently deleted<span className="cn-side-count">{trash.length || ''}</span></button>
-        </div>
-        <div className="cn-side-section cn-collection-section">
-          <div className="cn-side-label-row"><span className="cn-side-label">COLLECTIONS</span><button onClick={() => announce('Collection creation is a prototype interaction')} aria-label="Add collection"><Plus size={14}/></button></div>
-          {collections.map((item, index) => <button className="cn-side-link" key={item} onClick={() => announce(item + ' collection')}><Folder size={15}/>{item}<span className={'cn-collection-dot dot-' + index}/></button>)}
-        </div>
-        <div className="cn-side-section cn-files-section">
-          <div className="cn-side-label-row"><span className="cn-side-label">RECENT DOCUMENTS</span><button onClick={addNote} title="New document" aria-label="New document"><Plus size={14}/></button></div>
-          <div className="cn-side-files">{notes.map((note) => <button key={note.id} className={'cn-side-file ' + (activeId === note.id ? 'active' : '')} onClick={() => setActiveId(note.id)}><span className="cn-side-file-icon">{note.language === 'TypeScript' ? <FileCode2 size={14}/> : <FileText size={14}/>}</span><span>{note.title}</span>{note.dirty && <i/>}</button>)}</div>
-        </div>
-        <div className="cn-sidebar-bottom">
-          <button className="cn-side-link" onClick={() => announce('Settings are available in the main app')}><Settings2 size={15}/>Preferences</button>
-          <div className="cn-profile-row"><span className="cn-profile-avatar">C</span><span><b>CloudNote preview</b><small>Local demo workspace</small></span><MoreHorizontal size={17}/></div>
-        </div>
-      </aside>
+      </header>
 
-      {sidebarOpen && <button className="cn-sidebar-backdrop" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}/>}
-      <section className="cn-main">
-        <header className="cn-header">
-          <div className="cn-header-left">
-            <button className="cn-rail-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} title="Toggle sidebar" aria-label="Toggle sidebar"><PanelLeftClose size={16}/></button>
-            <span className="cn-header-divider"/>
-            <span className="cn-header-context">Personal</span><span className="cn-header-slash">/</span><span className="cn-header-current">{active.title}</span>
-          </div>
-          <div className="cn-header-actions">
-            <span className={'cn-save-state ' + (active.dirty ? 'is-dirty' : '')}><i/>{active.dirty ? 'Not saved' : 'Saved'}</span>
-            <button className="cn-header-icon" onClick={() => setDark(!dark)} title="Toggle appearance">{dark ? <Sun size={16}/> : <Moon size={16}/>}</button>
-            <button className="cn-header-icon" onClick={() => announce('Help center')} title="Help"><CircleHelp size={16}/></button>
-            <button className="cn-new-button" onClick={addNote}><Plus size={15}/><span>New document</span></button>
-          </div>
-        </header>
-        <nav className="cn-tabbar" aria-label="Open documents">
-          <div className="cn-tabbar-leading"><span className="cn-tabbar-mark"/></div>
-          {notes.map((note) => <button key={note.id} className={'cn-tab ' + (activeId === note.id ? 'active' : '')} onClick={() => setActiveId(note.id)}><span className="cn-tab-icon">{note.language === 'TypeScript' ? <FileCode2 size={14}/> : <FileText size={14}/>}</span><span>{note.title}</span>{note.dirty && <i/>}</button>)}
-          <button className="cn-tab-add" onClick={addNote} title="New tab"><Plus size={15}/></button>
+      <div className="studio-body">
+        <nav className="studio-rail" aria-label="Main navigation">
+          <button className="studio-rail-active" title="Notes" onClick={() => setDrawerOpen(true)}><Layers size={17}/></button>
+          <button title="Search" onClick={openSearch}><Search size={17}/></button>
+          <button title="Recently deleted" onClick={() => setTrashOpen(true)}><Trash2 size={17}/></button>
+          <span className="studio-rail-spacer"/>
+          <button title="Preferences" onClick={() => notify('Preferences are in the main app')}><Settings2 size={17}/></button>
+          <span className="studio-rail-avatar">C</span>
         </nav>
-        <main className="cn-workspace">
-          <div className="cn-editor-column">
-            <div className="cn-document-toolbar">
-              <div className="cn-document-path"><span>COLLECTIONS</span><span className="cn-path-chevron">/</span><span>PERSONAL</span><span className="cn-path-chevron">/</span><b>{active.title}</b></div>
-              <div className="cn-document-menu"><button onClick={() => duplicateNote(active)} title="Duplicate"><FilePlus2 size={15}/></button><button onClick={exportText} title="Export"><ArrowDownToLine size={15}/></button><button onClick={() => renameNote(active)} title="More actions"><MoreHorizontal size={16}/></button></div>
+
+        {drawerOpen && <aside className="studio-library">
+          <div className="studio-library-head"><div><span>YOUR SPACE</span><strong>Library</strong></div><button onClick={() => setDrawerOpen(false)} aria-label="Close library"><Menu size={16}/></button></div>
+          <button className="studio-library-search" onClick={openSearch}><Search size={14}/><span>Find anything</span><kbd>⌘ K</kbd></button>
+          <div className="studio-library-group"><div className="studio-group-title">COLLECTIONS <button onClick={() => notify('Collection creation is a prototype interaction')}><Plus size={13}/></button></div>
+            {collections.map((name, i) => <button key={name} className="studio-collection" onClick={() => notify(name + ' collection')}><Folder size={14}/><span>{name}</span><i className={'collection-tone tone-' + i}/></button>)}
+          </div>
+          <div className="studio-library-group studio-document-group"><div className="studio-group-title">DOCUMENTS <span>{notes.length}</span></div>
+            {notes.map(note => <button key={note.id} className={'studio-document ' + (activeId === note.id ? 'chosen' : '')} onClick={() => setActiveId(note.id)}>
+              <span className="studio-document-type">{note.language === 'TypeScript' ? <Code2 size={14}/> : <FileText size={14}/>}</span>
+              <span className="studio-document-name">{note.title}</span>{note.dirty && <i/>}
+            </button>)}
+          </div>
+          <div className="studio-library-foot"><span className="studio-foot-avatar">C</span><span><b>CloudNote preview</b><small>Local workspace</small></span><MoreHorizontal size={16}/></div>
+        </aside>}
+
+        <main className="studio-stage">
+          <div className="studio-stage-tools">
+            <div className="studio-stage-left">
+              {!drawerOpen && <button className="studio-stage-menu" onClick={() => setDrawerOpen(true)} aria-label="Open library"><Menu size={16}/></button>}
+              <span className="studio-context-label">DOCUMENT <i>/</i> {active.language.toUpperCase()}</span>
             </div>
-            <div className="cn-paper">
-              <div className="cn-paper-meta">
-                <span className="cn-note-type">{effectiveMode === 'code' ? <Code2 size={13}/> : <FileText size={13}/>} {active.language}</span>
-                <span className="cn-meta-separator">/</span><span>{modeLabel}</span><span className="cn-meta-spacer"/>
-                <div className="cn-mode-switch" role="group" aria-label="Editor mode">{(['auto','writing','code','plain'] as const).map((mode) => <button key={mode} type="button" className={editorMode === mode ? 'active' : ''} onClick={() => setEditorMode(mode)} aria-pressed={editorMode === mode}>{mode === 'auto' ? 'Auto' : mode === 'writing' ? 'Write' : mode === 'code' ? 'Code' : 'Text'}</button>)}</div>
-              </div>
-              <input className="cn-title-input" aria-label="Document title" value={active.title} onChange={(event) => setNotes((current) => current.map((note) => note.id === activeId ? { ...note, title: event.target.value, dirty: true } : note))}/>
-              <div className="cn-document-subtitle">A quiet space to collect thoughts and make things.</div>
-              <textarea ref={editorRef} aria-label={modeLabel + ' editor prototype'} spellCheck={effectiveMode !== 'code'} value={active.content} onChange={(event) => updateContent(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); savePreview(); } if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); } }} className={'cn-editor-text ' + (effectiveMode === 'code' ? 'mode-code' : effectiveMode === 'plain' ? 'mode-plain' : 'mode-writing')} placeholder={effectiveMode === 'code' ? 'Write your code...' : 'Start with a thought...'}/>
-              <div className="cn-paper-footer"><span><Command size={12}/> <b>S</b> Save</span><span>{effectiveMode === 'code' ? 'UTF-8 · 2 spaces' : effectiveMode === 'writing' ? 'Focused writing' : 'Plain text'}<i className="cn-footer-separator">·</i>{active.dirty ? 'Unsaved' : 'Saved locally'}</span></div>
+            <div className="studio-stage-right">
+              <div className="studio-mode-control" aria-label="Editor mode">{(['auto','writing','code','plain'] as const).map(value => <button key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value === 'auto' ? 'Auto' : value === 'writing' ? 'Write' : value === 'code' ? 'Code' : 'Text'}</button>)}</div>
+              <button className="studio-stage-menu" onClick={duplicate} title="Duplicate note"><FilePlus2 size={15}/></button>
+              <button className="studio-stage-menu" onClick={exportText} title="Export note"><ArrowDownToLine size={15}/></button>
+              <button className="studio-stage-menu" onClick={remove} title="Move to recently deleted"><Trash2 size={15}/></button>
             </div>
           </div>
-          <aside className="cn-inspector">
-            <div className="cn-inspector-head"><span>DOCUMENT</span><button onClick={() => announce('Document details')} aria-label="Document options"><MoreHorizontal size={16}/></button></div>
-            <div className="cn-inspector-section">
-              <div className="cn-inspector-label">INFORMATION</div>
-              <div className="cn-detail-row"><span>Type</span><b>{active.language}</b></div>
-              <div className="cn-detail-row"><span>Location</span><b>Personal</b></div>
-              <div className="cn-detail-row"><span>Status</span><b className={active.dirty ? 'cn-status-unsaved' : 'cn-status-saved'}><i/>{active.dirty ? 'Edited' : 'Saved'}</b></div>
-            </div>
-            <div className="cn-inspector-section">
-              <div className="cn-inspector-label">EDITOR MODE</div>
-              <div className="cn-inspector-mode"><span>{effectiveMode === 'code' ? <Code2 size={15}/> : <FileText size={15}/>}</span><div><b>{modeLabel}</b><small>{editorMode === 'auto' ? 'Automatically detected' : 'Selected manually'}</small></div></div>
-              <div className="cn-inspector-hint">Choose Auto to let CloudNote adapt the editing experience to your document.</div>
-            </div>
-            <div className="cn-inspector-section cn-inspector-stats">
-              <div className="cn-inspector-label">DOCUMENT STATS</div>
-              <div><b>{active.content.trim() ? active.content.trim().split(/\s+/).length : 0}</b><span>Words</span></div>
-              <div><b>{active.content.length}</b><span>Characters</span></div>
-              <div><b>{active.content.split('\n').length}</b><span>Lines</span></div>
-            </div>
-            <div className="cn-inspector-bottom"><span className="cn-inspector-lock"><Check size={12}/> Private preview</span><span>Details stay out of your way.</span></div>
-          </aside>
-        </main>
-        <footer className="cn-footer"><div><span className="cn-footer-dot"/>LOCAL PREVIEW<span className="cn-footer-divider">·</span>NOT CONNECTED TO CLOUD</div><div><span>{active.language}</span><span>UTF-8</span><span>{active.content.split('\n').length} lines</span></div></footer>
-      </section>
 
-      {notice && <div className="cn-toast"><Check size={14}/>{notice}</div>}
-      {searchOpen && <div className="cn-overlay" onMouseDown={(event) => event.target === event.currentTarget && setSearchOpen(false)}><section className="cn-search-dialog"><div className="cn-search-input"><Search size={18}/><input autoFocus placeholder="Search documents..." value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Escape' && setSearchOpen(false)}/><kbd>ESC</kbd><button onClick={() => setSearchOpen(false)}><X size={17}/></button></div><div className="cn-search-results">{matches.map((note) => <button key={note.id} onClick={() => { setActiveId(note.id); setSearchOpen(false); }}><FileText size={16}/><span><strong>{note.title}</strong><small>{note.language}</small></span></button>)}{matches.length === 0 && <p>No matching documents found.</p>}</div></section></div>}
-      {trashOpen && <div className="cn-overlay" onMouseDown={(event) => event.target === event.currentTarget && setTrashOpen(false)}><section className="cn-modal"><div className="cn-modal-head"><div><h2>Recently deleted</h2><p>Deleted documents in this local preview.</p></div><button onClick={() => setTrashOpen(false)}><X size={18}/></button></div><div className="cn-trash-list">{trash.length ? trash.map((note) => <div key={note.id}><FileText size={16}/><span>{note.title}</span><button onClick={() => { setNotes((current) => [...current, note]); setTrash((current) => current.filter((item) => item.id !== note.id)); }}>Restore</button><button onClick={() => setTrash((current) => current.filter((item) => item.id !== note.id))}>Delete</button></div>) : <div className="cn-empty-trash"><Archive size={25}/><strong>Nothing here</strong><span>Deleted documents will appear here.</span></div>}</div><div className="cn-modal-foot"><button className="cn-btn-quiet" onClick={() => setTrashOpen(false)}>Close</button>{trash.length > 0 && <button className="cn-btn-danger" onClick={() => setTrash([])}>Empty trash</button>}</div></section></div>}
+          <section className="studio-editor">
+            <div className="studio-editor-inner">
+              <div className="studio-editor-kicker"><span className="studio-kicker-line"/><span>{effective === 'code' ? 'SOURCE FILE' : 'WORKING DOCUMENT'}</span><span className="studio-kicker-id">CN — {String(active.id).padStart(3, '0')}</span></div>
+              <input className="studio-title" aria-label="Document title" value={active.title} onChange={e => update('title', e.target.value)} placeholder="Untitled note"/>
+              <div className="studio-editor-rule"/>
+              <textarea className={'studio-content ' + (effective === 'code' ? 'content-code' : '')} aria-label="Document editor" spellCheck={effective !== 'code'} value={active.content} onChange={e => update('content', e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); openSearch(); } }} placeholder={effective === 'code' ? 'Start writing code…' : 'Begin anywhere. Your thoughts can take shape here…'}/>
+              <div className="studio-editor-end"><span>END OF DOCUMENT</span><span>{active.content.split('\n').length} LINES</span></div>
+            </div>
+          </section>
+
+          <footer className="studio-status">
+            <div><span className="studio-status-led"/>LOCAL PREVIEW <span className="studio-status-divider">/</span> PRIVATE WORKSPACE</div>
+            <div><span>{effective === 'code' ? 'INDENT 2' : 'FOCUSED EDITING'}</span><span>UTF—8</span><span>{active.content.length} CHARS</span><span><Command size={11}/> S TO SAVE</span></div>
+          </footer>
+        </main>
+      </div>
+
+      {notice && <div className="studio-notice"><Check size={14}/>{notice}</div>}
+      {searchOpen && <div className="studio-overlay" onMouseDown={e => e.target === e.currentTarget && setSearchOpen(false)}><section className="studio-search-panel">
+        <div className="studio-search-line"><Search size={17}/><input autoFocus placeholder="Search your workspace" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Escape' && setSearchOpen(false)}/><kbd>ESC</kbd><button onClick={() => setSearchOpen(false)}><X size={16}/></button></div>
+        <div className="studio-search-list">{matches.map(note => <button key={note.id} onClick={() => { setActiveId(note.id); setSearchOpen(false); }}><FileText size={15}/><span><b>{note.title}</b><small>{note.language}</small></span><ChevronRight size={14}/></button>)}{matches.length === 0 && <p>No matching documents.</p>}</div>
+      </section></div>}
+      {trashOpen && <div className="studio-overlay" onMouseDown={e => e.target === e.currentTarget && setTrashOpen(false)}><section className="studio-trash-panel">
+        <div className="studio-trash-heading"><div><span>LIBRARY</span><h2>Recently deleted</h2><p>Items removed from this local preview.</p></div><button onClick={() => setTrashOpen(false)}><X size={17}/></button></div>
+        <div className="studio-trash-list">{trash.length ? trash.map(note => <div key={note.id}><FileText size={15}/><span>{note.title}</span><button onClick={() => { setNotes(current => [...current, note]); setTrash(current => current.filter(n => n.id !== note.id)); }}>Restore</button><button onClick={() => setTrash(current => current.filter(n => n.id !== note.id))}>Delete</button></div>) : <div className="studio-empty"><Archive size={24}/><b>Nothing here</b><span>Deleted documents will appear here.</span></div>}</div>
+        <div className="studio-trash-actions"><button onClick={() => setTrashOpen(false)}>Close</button>{trash.length > 0 && <button className="danger" onClick={() => setTrash([])}>Empty trash</button>}</div>
+      </section></div>}
     </div>
   );
 }
