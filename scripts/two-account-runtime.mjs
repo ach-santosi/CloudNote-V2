@@ -32,9 +32,34 @@ async function login(email, password) {
 }
 
 async function logoutSafely() {
-  await page.getByTitle('Lainnya').click();
+  const moreButton = page.getByTitle('Lainnya');
+  await moreButton.waitFor({ state: 'visible' });
+  await moreButton.click();
+
+  const logoutButton = page.locator('header').getByRole('button', { name: 'Keluar', exact: true });
+  await logoutButton.waitFor({ state: 'visible' });
+  const menuButtonCount = await logoutButton.count();
+  const menuButtonText = await logoutButton.innerText();
+  if (menuButtonCount !== 1 || menuButtonText.trim() !== 'Keluar') {
+    throw new Error(`Expected exactly one visible toolbar logout action; found ${menuButtonCount} (${menuButtonText})`);
+  }
+
+  // Record the actual DOM click target independently from the React console trace.
+  await page.evaluate(() => {
+    (window).__cloudNoteE2EClickTrace = [];
+    document.addEventListener('click', (event) => {
+      const target = event.target;
+      const button = target instanceof Element ? target.closest('button') : null;
+      (window).__cloudNoteE2EClickTrace.push({
+        text: button?.innerText?.trim() ?? null,
+        title: button?.getAttribute('title') ?? null,
+        time: Date.now(),
+      });
+    }, true);
+  });
+
   lastBrowserDialog = null;
-  await page.getByRole('button', { name: 'Keluar', exact: true }).click({ force: true });
+  await logoutButton.click({ timeout: 15000 });
   try {
     // Logout first flushes pending cloud work; allow a realistic network window.
     await page.locator('header button[title="Masuk"]').waitFor({ timeout: 60000 });
@@ -44,8 +69,9 @@ async function logoutSafely() {
     const diagnostics = syncStatus.split('\\n').filter((line) =>
       /sync|sinkron|error|offline|gagal|keluar/i.test(line)
     ).slice(-12).join(' | ');
+    const clickTrace = await page.evaluate(() => JSON.stringify((window).__cloudNoteE2EClickTrace ?? []));
     throw new Error(
-      `Logout did not complete after 60s; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'} Logout trace: ${logoutConsole.join(' || ') || 'no logout trace captured'}. Visible sync diagnostics: ${diagnostics || 'none'}`
+      `Logout did not complete after 60s; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'} Logout trace: ${logoutConsole.join(' || ') || 'no logout trace captured'}. DOM click trace: ${clickTrace}. Visible sync diagnostics: ${diagnostics || 'none'}`
     );
   }
 }
