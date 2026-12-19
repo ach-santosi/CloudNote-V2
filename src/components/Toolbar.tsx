@@ -14,7 +14,6 @@ import {
   ZoomIn,
   ZoomOut,
   MoreHorizontal,
-  Trash2,
 } from 'lucide-react';
 import type { ThemeMode } from '../types';
 
@@ -42,8 +41,6 @@ interface ToolbarProps {
   onSaveDirect?: () => void;
   canShareFile?: boolean;
   onShareFile?: () => void;
-  trashCount?: number;
-  onOpenTrash?: () => void;
 }
 
 export function Toolbar({
@@ -70,8 +67,6 @@ export function Toolbar({
   onSaveDirect = () => {},
   canShareFile = false,
   onShareFile = () => {},
-  trashCount = 0,
-  onOpenTrash = () => {},
 }: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -100,10 +95,10 @@ export function Toolbar({
   const closeMore = () => setMoreOpen(false);
 
   return (
-    <header className="relative z-50 flex h-12 items-center gap-0.5 border-b border-black/[0.06] bg-[#f7f7f5]/90 px-2 backdrop-blur dark:border-white/[0.06] dark:bg-[#10100f]/90">
+    <header className="relative z-50 flex min-h-14 items-center gap-1 border-b border-slate-200/80 bg-white/90 px-2.5 backdrop-blur dark:border-white/[0.07] dark:bg-[#0d1117]/90 sm:px-4">
       <input ref={fileInputRef} type="file" onChange={handleFileChange} className="hidden" />
 
-      <span className="px-2 text-[13px] font-medium tracking-tight">CloudPad</span>
+      <span className="px-2 text-[13px] font-medium tracking-tight">CloudNote</span>
 
       <button type="button" onClick={onNewTab} className="icon-btn" title="Tab baru">
         <FilePlus2 className="h-4 w-4" strokeWidth={1.5} />
@@ -211,7 +206,7 @@ export function Toolbar({
         <button
           type="button"
           onClick={onOpenAuth}
-          className="ml-1 h-8 max-w-[9rem] truncate rounded-full px-3 text-[12px] text-[#5f5f58] hover:bg-black/[0.05] dark:text-[#d4d4cc] dark:hover:bg-white/[0.06]"
+          className="ml-1 min-h-10 max-w-[9rem] truncate rounded-xl px-3 text-[12px] text-[#5f5f58] hover:bg-black/[0.05] dark:text-[#d4d4cc] dark:hover:bg-white/[0.06]"
           title={userEmail || 'Masuk'}
         >
           {userEmail ? userEmail.split('@')[0] : 'Masuk'}
