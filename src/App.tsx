@@ -92,6 +92,8 @@ export default function App() {
   });
 
   const activeTab = tabsState.activeTab;
+  const handleSaveDirect = tabActions.handleSaveDirect;
+  const setCursorStats = settings.setCursorStats;
 
   const openSearchModal = useCallback(() => {
     setSearchModalOpen(true);
@@ -125,7 +127,7 @@ export default function App() {
         {
           key: 'Mod-s',
           run: () => {
-            void tabActions.handleSaveDirect();
+            void handleSaveDirect();
             return true;
           },
         },
@@ -153,7 +155,7 @@ export default function App() {
     settings.wordWrap,
     settings.fontSize,
     openSearchModal,
-    tabActions.handleSaveDirect,
+    handleSaveDirect,
   ]);
 
   const handleViewUpdate = useCallback(
@@ -162,14 +164,14 @@ export default function App() {
         const state = viewUpdate.state;
         const sel = state.selection.main;
         const lineObj = state.doc.lineAt(sel.head);
-        settings.setCursorStats({
+        setCursorStats({
           line: lineObj.number,
           col: sel.head - lineObj.from + 1,
           selected: Math.abs(sel.to - sel.from),
         });
       }
     },
-    [settings.setCursorStats]
+    [setCursorStats]
   );
 
   const totalLines = useMemo(() => {

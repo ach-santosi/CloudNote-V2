@@ -1,25 +1,66 @@
 name: Auto Unzip
+
 on:
   push:
     paths:
       - '*.zip'
 
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
 jobs:
   unzip:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - name: Extract and remove zip
+      - name: Checkout source branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Safely extract ZIP archives
+        shell: bash
         run: |
-          for f in *.zip; do
-            [ -e "$f" ] || continue
-            unzip -o "$f"
-            rm "$f"
-          done
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -m "Auto-extract zip archive" || exit 0
-          git push
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import stat
+
+          root = Path.cwd().resolve()
+          archives = sorted(Path(".").glob("*.zip"))
+          for archive in archives:
+              with ZipFile(archive) as bundle:
+                  for entry in bundle.infolist():
+                      raw = Path(entry.filename)
+                      if raw.is_absolute() or ".." in raw.parts or ".git" in raw.parts:
+                          raise SystemExit(f"Unsafe ZIP entry rejected: {entry.filename}")
+                      mode = (entry.external_attr >> 16) & 0o170000
+                      if mode == stat.S_IFLNK:
+                          raise SystemExit(f"Symlink ZIP entry rejected: {entry.filename}")
+                      target = (root / raw).resolve()
+                      if target != root and root not in target.parents:
+                          raise SystemExit(f"ZIP path escapes repository: {entry.filename}")
+                  bundle.extractall(root)
+              archive.unlink()
+          PY
+      - name: Create extraction pull request
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/unzip-archive
+          base: ${{ github.ref_name }}
+          delete-branch: true
+          sign-commits: true
+          title: "chore: extract uploaded ZIP archive"
+          commit-message: "chore: extract uploaded ZIP archive"
+          body: |
+            This pull request contains files extracted from a ZIP archive uploaded to the source branch.
+            Review all extracted files before merging.
+
+      - name: Trigger required checks for the generated PR branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run build.yml --ref automation/unzip-archive
+          gh workflow run two-account-runtime.yml --ref automation/unzip-archive
