@@ -1029,7 +1029,7 @@ export function useSyncEngine({
     }
   }, []);
 
-  const handleLogout = useCallback(async () => {
+  const handleLogout = useCallback(async (): Promise<boolean> => {
     Object.values(saveTimersRef.current).forEach((timer) => clearTimeout(timer));
     saveTimersRef.current = {};
 
@@ -1044,7 +1044,7 @@ export function useSyncEngine({
         window.alert(
           'Logout dibatalkan karena masih ada perubahan yang belum tersinkron. Periksa koneksi dan status sinkronisasi, lalu coba lagi.'
         );
-        return;
+        return false;
       }
     }
 
@@ -1054,12 +1054,13 @@ export function useSyncEngine({
       const { error } = await supabase.auth.signOut();
       if (error) {
         window.alert(`Gagal logout: ${error.message}`);
-        return;
+        return false;
       }
     }
     clearDirty();
     setUser(null);
     setSyncStatus('guest');
+    return true;
   }, [
     clearDirty,
     dirtyIdsRef,
