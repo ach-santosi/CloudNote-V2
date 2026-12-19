@@ -1030,29 +1030,17 @@ export function useSyncEngine({
   }, []);
 
   const handleLogout = useCallback(async () => {
-    console.info('[CloudNote logout] started', { userId: userRef.current?.id ?? null });
     Object.values(saveTimersRef.current).forEach((timer) => clearTimeout(timer));
     saveTimersRef.current = {};
 
     // Never discard local work queues just to complete sign-out.
     if (userRef.current) {
-      console.info('[CloudNote logout] flush started', {
-        dirty: dirtyIdsRef.current.size,
-        softDeletes: pendingDeletesRef.current.size,
-        hardDeletes: pendingHardDeletesRef.current.size,
-      });
       await flushSyncRef.current();
-      console.info('[CloudNote logout] flush finished', {
-        dirty: dirtyIdsRef.current.size,
-        softDeletes: pendingDeletesRef.current.size,
-        hardDeletes: pendingHardDeletesRef.current.size,
-      });
       const hasPendingWork =
         dirtyIdsRef.current.size > 0 ||
         pendingDeletesRef.current.size > 0 ||
         pendingHardDeletesRef.current.size > 0;
       if (hasPendingWork) {
-        console.warn('[CloudNote logout] aborted: pending work remains');
         window.alert(
           'Logout dibatalkan karena masih ada perubahan yang belum tersinkron. Periksa koneksi dan status sinkronisasi, lalu coba lagi.'
         );
@@ -1063,19 +1051,15 @@ export function useSyncEngine({
     cloudMetaRef.current = {};
     setCloudMetaCount(0);
     if (supabase) {
-      console.info('[CloudNote logout] Supabase signOut started');
       const { error } = await supabase.auth.signOut();
       if (error) {
-        console.error('[CloudNote logout] Supabase signOut failed', error.message);
         window.alert(`Gagal logout: ${error.message}`);
         return;
       }
-      console.info('[CloudNote logout] Supabase signOut succeeded');
     }
     clearDirty();
     setUser(null);
     setSyncStatus('guest');
-    console.info('[CloudNote logout] completed');
   }, [
     clearDirty,
     dirtyIdsRef,
