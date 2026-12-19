@@ -192,7 +192,7 @@ async function cleanupE2ETabsForCurrentAccount() {
   }
   return testTabIds;
 }
-async function cleanupE2ETrashForCurrentAccount(expectedTabIds = []) {
+async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale = false) {
   const testTrashIds = await page.waitForFunction((expectedIds) => {
     const authKey = Object.keys(localStorage).find(
       (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
@@ -221,43 +221,44 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = []) {
   if (!Array.isArray(testTrashIds)) {
     throw new Error('E2E cleanup could not identify only synthetic test notes');
   }
-  if (testTrashIds.length === 0) return;
 
-  await page.locator('button[title="Tempat Sampah"]').click();
-  await page.getByRole('heading', { name: /^Tempat Sampah/ }).waitFor({ state: 'visible' });
+  if (testTrashIds.length > 0) {
+    await page.locator('button[title="Tempat Sampah"]').click();
+    await page.getByRole('heading', { name: /^Tempat Sampah/ }).waitFor({ state: 'visible' });
 
-  for (const id of testTrashIds) {
-    const item = page.getByTestId('trash-item-' + id);
-    if (await item.count() !== 1) {
-      throw new Error('E2E trash item ' + id + ' is not uniquely identifiable');
+    for (const id of testTrashIds) {
+      const item = page.getByTestId('trash-item-' + id);
+      if (await item.count() !== 1) {
+        throw new Error('E2E trash item ' + id + ' is not uniquely identifiable');
+      }
+      await item.getByRole('button', { name: 'Hapus Permanen', exact: true }).click();
+      await item.getByRole('button', { name: 'Ya, Hapus', exact: true }).click();
     }
-    await item.getByRole('button', { name: 'Hapus Permanen', exact: true }).click();
-    await item.getByRole('button', { name: 'Ya, Hapus', exact: true }).click();
+
+    await page.waitForFunction(({ ids }) => {
+      const authKey = Object.keys(localStorage).find(
+        (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
+      );
+      const session = JSON.parse(localStorage.getItem(authKey || '') || '{}');
+      const userId = session.user?.id;
+      if (!userId) return false;
+      const scope = encodeURIComponent(userId);
+      const trash = JSON.parse(localStorage.getItem('cloudpad_trash_v1:' + scope) || '[]');
+      const hardDeletes = JSON.parse(
+        localStorage.getItem('cloudpad_pending_hard_deletes_v1:' + scope) || '[]'
+      );
+      return Array.isArray(trash) && Array.isArray(hardDeletes) &&
+        !trash.some((tab) => typeof tab.content === 'string' &&
+          /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB](?:\nCLOUDNOTE_E2E_.*_OFFLINE_PENDING)?$/.test(tab.content)) &&
+        ids.every((id) => !hardDeletes.includes(id));
+    }, { ids: testTrashIds }, { timeout: 30000 });
+
+    const modal = page.getByTestId('trash-modal');
+    await modal.getByRole('button', { name: '×' }).click();
+    await modal.waitFor({ state: 'detached' });
   }
 
-  await page.waitForFunction(({ ids }) => {
-    const authKey = Object.keys(localStorage).find(
-      (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
-    );
-    const session = JSON.parse(localStorage.getItem(authKey || '') || '{}');
-    const userId = session.user?.id;
-    if (!userId) return false;
-    const scope = encodeURIComponent(userId);
-    const trash = JSON.parse(localStorage.getItem('cloudpad_trash_v1:' + scope) || '[]');
-    const hardDeletes = JSON.parse(
-      localStorage.getItem('cloudpad_pending_hard_deletes_v1:' + scope) || '[]'
-    );
-    return Array.isArray(trash) && Array.isArray(hardDeletes) &&
-      !trash.some((tab) => typeof tab.content === 'string' &&
-        /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB](?:\nCLOUDNOTE_E2E_.*_OFFLINE_PENDING)?$/.test(tab.content)) &&
-      ids.every((id) => !hardDeletes.includes(id));
-  }, { ids: testTrashIds }, { timeout: 30000 });
-
-  const modal = page.getByTestId('trash-modal');
-  await modal.getByRole('button', { name: '×' }).click();
-  await modal.waitFor({ state: 'detached' });
-
-  const remainingCloudRows = await page.evaluate(async ({ projectUrl, anonKey }) => {
+  const cloudRows = await page.evaluate(async ({ projectUrl, anonKey }) => {
     const authKey = Object.keys(localStorage).find(
       (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
     );
@@ -269,12 +270,53 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = []) {
     const url = new URL('/rest/v1/notes', projectUrl);
     url.searchParams.set('select', 'id,content,deleted_at');
     url.searchParams.set('user_id', 'eq.' + userId);
-    url.searchParams.set('content', 'like.*CLOUDNOTE_E2E_*');
+    url.searchParams.set('content', 'like.*CLOUDNOTE_E2E_*_PRIVATE_CONTENT_[AB]*');
+    const headers = { apikey: anonKey, Authorization: 'Bearer ' + accessToken };
+    const response = await fetch(url, { headers });
+    if (!response.ok) {
+      throw new Error('E2E cloud cleanup query failed: HTTP ' + response.status + ' ' + await response.text());
+    }
+    return { rows: await response.json(), headers, url: url.toString() };
+  }, { projectUrl: process.env.VITE_SUPABASE_URL, anonKey: process.env.VITE_SUPABASE_ANON_KEY });
+
+  if (purgeStale && cloudRows.rows.length > 0) {
+    // Only the reserved synthetic E2E content namespace is eligible for stale-run cleanup.
+    const deleteUrl = new URL(cloudRows.url);
+    deleteUrl.searchParams.delete('select');
+    const deleteResponse = await page.evaluate(async ({ url, headers }) => {
+      const response = await fetch(url, {
+        method: 'DELETE',
+        headers: { ...headers, Prefer: 'return=representation' },
+      });
+      if (!response.ok) {
+        throw new Error('Stale E2E cloud cleanup failed: HTTP ' + response.status + ' ' + await response.text());
+      }
+      return await response.json();
+    }, { url: deleteUrl.toString(), headers: cloudRows.headers });
+    if (!Array.isArray(deleteResponse)) {
+      throw new Error('Stale E2E cleanup did not return the deleted row list');
+    }
+  } else if (cloudRows.rows.length > 0) {
+    throw new Error('E2E cleanup left ' + cloudRows.rows.length + ' synthetic cloud note(s)');
+  }
+
+  const remainingCloudRows = await page.evaluate(async ({ projectUrl, anonKey }) => {
+    const authKey = Object.keys(localStorage).find(
+      (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
+    );
+    const session = JSON.parse(localStorage.getItem(authKey || '') || '{}');
+    const accessToken = session.access_token;
+    const userId = session.user?.id;
+    if (!accessToken || !userId) throw new Error('Missing active session for final E2E cleanup verification');
+    const url = new URL('/rest/v1/notes', projectUrl);
+    url.searchParams.set('select', 'id,content,deleted_at');
+    url.searchParams.set('user_id', 'eq.' + userId);
+    url.searchParams.set('content', 'like.*CLOUDNOTE_E2E_*_PRIVATE_CONTENT_[AB]*');
     const response = await fetch(url, {
       headers: { apikey: anonKey, Authorization: 'Bearer ' + accessToken },
     });
     if (!response.ok) {
-      throw new Error('E2E cloud cleanup verification failed: HTTP ' + response.status + ' ' + await response.text());
+      throw new Error('Final E2E cloud cleanup verification failed: HTTP ' + response.status + ' ' + await response.text());
     }
     return await response.json();
   }, { projectUrl: process.env.VITE_SUPABASE_URL, anonKey: process.env.VITE_SUPABASE_ANON_KEY });
@@ -298,7 +340,7 @@ try {
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
   await page.waitForTimeout(800);
   await assertAbsent(contentGuest, 'Account A');
-  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount());
+  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount(), true);
   await createTestNote(contentA);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -363,7 +405,7 @@ try {
   await login(process.env.ACCOUNT_B_EMAIL, process.env.ACCOUNT_B_PASSWORD);
   await page.waitForTimeout(1200);
   await assertAbsent(contentA, 'Account B');
-  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount());
+  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount(), true);
   await createTestNote(contentB);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
