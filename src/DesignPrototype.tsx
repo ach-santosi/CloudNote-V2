@@ -36,6 +36,17 @@ export default function DesignPrototype() {
 
   const announce = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2400); };
   const updateContent = (content: string) => setNotes((current) => current.map((note) => note.id === activeId ? { ...note, content, dirty: true } : note));
+  const insertAtCursor = (value: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    updateContent(active.content.slice(0, start) + value + active.content.slice(end));
+    requestAnimationFrame(() => {
+      editor.focus();
+      editor.setSelectionRange(start + value.length, start + value.length);
+    });
+  };
   const addNote = () => {
     const id = Math.max(0, ...notes.map((note) => note.id), ...trash.map((note) => note.id)) + 1;
     const next = { id, title: `Untitled-${id}.txt`, language: 'Plain Text', content: '', dirty: true };
@@ -120,12 +131,12 @@ export default function DesignPrototype() {
         <div className="cn-editor-heading"><div className="cn-breadcrumb"><span>My workspace</span><span className="cn-crumb-slash">/</span><strong>{active.title}</strong></div><div className="cn-doc-actions"><button className="cn-small-action" onClick={() => duplicateNote(active)}><Copy size={14}/><span>Duplicate</span></button><button className="cn-small-action" onClick={exportText}><Download size={14}/><span>Export</span></button><button className="cn-small-action" onClick={() => removeNote(active)} title="Move to trash"><Trash2 size={14}/></button><button className="cn-small-action" onClick={() => renameNote(active)} title="Rename"><MoreHorizontal size={16}/></button></div></div>
         <div className="cn-writing-area">
           <div className="cn-document-meta"><span className="cn-doc-type"><FileText size={13}/>{active.language}</span><span>Edited just now</span></div>
-          <textarea ref={editorRef} aria-label="Document editor prototype" spellCheck={false} value={active.content} onChange={(event) => updateContent(event.target.value)} style={{ fontSize }} className={wordWrap ? 'cn-editor-text wrap' : 'cn-editor-text'} placeholder="Start writing something wonderful..." />
+          <textarea ref={editorRef} aria-label="Document editor prototype" spellCheck={false} value={active.content} onChange={(event) => updateContent(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); savePreview(); } if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); } }} style={{ fontSize }} className={wordWrap ? 'cn-editor-text wrap' : 'cn-editor-text'} placeholder="Start writing something wonderful..." />
           <div className="cn-editor-hint"><Keyboard size={13}/><span>Tip: Double-click a tab to rename it</span><span className="cn-hint-divider">·</span><span>⌘ S to save</span></div>
         </div>
       </main>
 
-      <div className="cn-mobile-accessory"><button onClick={() => announce('Indent')}>TAB</button><button onClick={() => announce('Undo')}><Undo2/></button><button onClick={() => announce('Redo')}><Redo2/></button><button onClick={openSearch}><Search/></button><button onClick={() => editorRef.current?.setRangeText('{}')}><Code2/></button></div>
+      <div className="cn-mobile-accessory"><button onClick={() => announce('Indent')}>TAB</button><button onClick={() => announce('Undo')}><Undo2/></button><button onClick={() => announce('Redo')}><Redo2/></button><button onClick={openSearch}><Search/></button><button onClick={() => insertAtCursor('{}')} aria-label="Insert braces"><Code2/></button></div>
       <footer className="cn-statusbar"><div className="cn-status-left"><span>Ln {active.content.slice(0, editorRef.current?.selectionStart ?? 0).split('\n').length}, Col {(active.content.slice(0, editorRef.current?.selectionStart ?? 0).split('\n').pop()?.length ?? 0) + 1}</span><span className="cn-status-detail">{lines} lines <b>·</b> {active.content.length.toLocaleString()} characters</span></div><div className="cn-status-right"><span className="cn-status-language">{active.language}</span><span className="cn-encoding">UTF-8</span><span className={`cn-status-sync ${online ? 'good' : 'warn'}`}>{online ? <CheckCircle2 size={13}/> : <AlertCircle size={13}/>}<span>{online ? 'Synced' : 'Offline'}</span></span></div></footer>
 
       {notice && <div className="cn-toast"><CheckCircle2 size={15}/>{notice}</div>}
