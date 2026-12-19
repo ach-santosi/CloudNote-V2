@@ -25,6 +25,23 @@ TEKNOLOGI
 - Editor    : CodeMirror 6 (@uiw/react-codemirror)
 - Backend   : Supabase (Auth, PostgreSQL, RLS, Realtime, pg_cron)
 - Hosting   : Vercel / Cloudflare Pages
+- CI/CD     : GitHub Actions (lint, test, build, deploy Pages)
+
+============================================================
+CI/CD (GITHUB ACTIONS)
+============================================================
+- CI: .github/workflows/build.yml
+  Push dan pull request ke main menjalankan lint, test, dan build.
+  Artifact dist disimpan 7 hari.
+- CD: .github/workflows/deploy.yml
+  Setelah CI sukses di main, build di-deploy ke GitHub Pages.
+  URL: https://ach-santosi.github.io/CloudNote-V2/
+- Aktifkan sekali: Settings → Pages → Build and deployment → Source: GitHub Actions.
+- Produksi Vercel tetap terpisah dan tidak diubah workflow ini.
+- Agar login/sync hidup di Pages, isi repository secrets:
+    VITE_SUPABASE_URL
+    VITE_SUPABASE_ANON_KEY
+  Tanpa secret itu, aplikasi tetap jalan dalam Guest Mode.
 
 ============================================================
 CARA SETUP & DEPLOY
