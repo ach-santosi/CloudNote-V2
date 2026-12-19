@@ -135,7 +135,7 @@ async function cleanupE2ETabsForCurrentAccount() {
     return tabs
       .filter((tab) =>
         typeof tab.content === 'string' &&
-        /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB](?:\\nCLOUDNOTE_E2E_.*_OFFLINE_PENDING)?$/.test(tab.content)
+        /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB](?:\nCLOUDNOTE_E2E_.*_OFFLINE_PENDING)?$/.test(tab.content)
       )
       .map((tab) => tab.id)
       .filter((id) => typeof id === 'string');
