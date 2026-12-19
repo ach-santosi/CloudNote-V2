@@ -13,6 +13,7 @@ page.on('dialog', async (dialog) => {
   await dialog.accept();
 });
 const marker = `CLOUDNOTE_E2E_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+const contentGuest = `${marker}_PRIVATE_CONTENT_GUEST`;
 const contentA = `${marker}_PRIVATE_CONTENT_A`;
 const contentB = `${marker}_PRIVATE_CONTENT_B`;
 
@@ -69,6 +70,40 @@ async function logoutSafely() {
       `Logout did not complete after 60s; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'} DOM click trace: ${clickTrace}. Visible sync diagnostics: ${diagnostics || 'none'}`
     );
   }
+}
+
+
+async function logoutFromAccountModal(email) {
+  await page.locator(`header button[title="${email}"]`).click();
+  await page.getByRole('heading', { name: 'Akun Saya' }).waitFor();
+  await page.getByRole('button', { name: 'Logout', exact: true }).click();
+}
+
+async function cleanupGuestE2ETab() {
+  const testTabIds = await page.evaluate((content) => {
+    const tabs = JSON.parse(localStorage.getItem('cloudpad_tabs_v1') || '[]');
+    if (!Array.isArray(tabs)) throw new Error('Guest tab storage is not an array');
+    return tabs.filter((tab) => tab.content === content).map((tab) => tab.id);
+  }, contentGuest);
+
+  if (testTabIds.length === 0) return;
+  await page.locator('.flex.sm\\:hidden button').first().click();
+  for (const tabId of testTabIds) {
+    const row = page.locator(`.fixed.inset-0.z-50 [data-tab-id="${tabId}"]`);
+    if (await row.count() !== 1) throw new Error('Guest E2E tab cannot be uniquely located');
+    const closeButton = row.getByTitle('Close');
+    if (await closeButton.count() !== 1) throw new Error('Guest E2E tab close control is ambiguous');
+    await closeButton.click();
+    await page.waitForTimeout(500);
+  }
+  await page.getByRole('button', { name: 'Tutup daftar tab' }).click();
+  await page.locator('.fixed.inset-0.z-50').waitFor({ state: 'detached' });
+  await page.waitForTimeout(600);
+  const remaining = await page.evaluate((content) => {
+    const tabs = JSON.parse(localStorage.getItem('cloudpad_tabs_v1') || '[]');
+    return Array.isArray(tabs) && tabs.some((tab) => tab.content === content);
+  }, contentGuest);
+  if (remaining) throw new Error('Guest E2E marker cleanup failed');
 }
 
 async function createTestNote(content) {
@@ -159,7 +194,11 @@ async function assertAbsent(content, accountLabel) {
 try {
   await page.goto(process.env.BASE_URL, { waitUntil: 'networkidle' });
 
+  // Guest workspace must remain separate when an authenticated account signs in.
+  await createTestNote(contentGuest);
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
+  await page.waitForTimeout(800);
+  await assertAbsent(contentGuest, 'Account A');
   await cleanupE2ETabsForCurrentAccount();
   await createTestNote(contentA);
   await page.reload({ waitUntil: 'networkidle' });
@@ -168,7 +207,57 @@ try {
     throw new Error('Account A test note did not survive reload');
   }
 
-  await logoutSafely();
+  // Seed only synthetic IDs into this test account's persisted delete queues.
+  // Both queue types must prevent logout while offline, without touching real notes.
+  const syntheticDeleteId = '00000000-0000-4000-8000-000000000001';
+  await page.evaluate((id) => {
+    const authKey = Object.keys(localStorage).find(
+      (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
+    );
+    const session = JSON.parse(localStorage.getItem(authKey || '') || '{}');
+    const userId = session.user?.id;
+    if (!userId) throw new Error('Cannot scope synthetic delete queues to the signed-in user');
+    for (const baseKey of ['cloudpad_pending_deletes_v1', 'cloudpad_pending_hard_deletes_v1']) {
+      const key = `${baseKey}:${encodeURIComponent(userId)}`;
+      const previous = JSON.parse(localStorage.getItem(key) || '[]');
+      if (!Array.isArray(previous)) throw new Error(`Invalid queue at ${baseKey}`);
+      localStorage.setItem(key, JSON.stringify([...new Set([...previous, id])]));
+    }
+  }, syntheticDeleteId);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+  await page.context().setOffline(true);
+  await page.locator('.cm-content[contenteditable="true"]').click();
+  await page.keyboard.type(`\\n${marker}_OFFLINE_PENDING`);
+  await page.waitForTimeout(1200);
+  await logoutFromAccountModal(process.env.ACCOUNT_A_EMAIL);
+  await page.waitForTimeout(400);
+  const stillAuthenticated = await page.evaluate(() =>
+    Object.keys(localStorage).some((key) => key.startsWith('sb-') && key.endsWith('-auth-token'))
+  );
+  if (!stillAuthenticated) throw new Error('Account modal bypassed the offline logout guard');
+  if (!lastBrowserDialog) throw new Error('Offline logout did not explain why logout was blocked');
+  await page.context().setOffline(false);
+  await page.waitForFunction((id) => {
+    const authKey = Object.keys(localStorage).find(
+      (key) => key.startsWith('sb-') && key.endsWith('-auth-token')
+    );
+    const session = JSON.parse(localStorage.getItem(authKey || '') || '{}');
+    const userId = session.user?.id;
+    if (!userId) return false;
+    return ['cloudpad_pending_deletes_v1', 'cloudpad_pending_hard_deletes_v1'].every((baseKey) => {
+      const values = JSON.parse(localStorage.getItem(`${baseKey}:${encodeURIComponent(userId)}`) || '[]');
+      return Array.isArray(values) && !values.includes(id);
+    });
+  }, syntheticDeleteId, { timeout: 30000 });
+  await logoutFromAccountModal(process.env.ACCOUNT_A_EMAIL);
+  await page.locator('header button[title="Masuk"]').waitFor({ timeout: 30000 });
+  await page.waitForTimeout(700);
+  if (!(await page.locator('.cm-content').innerText()).includes(contentGuest)) {
+    throw new Error('Guest workspace was not restored after account logout');
+  }
+  await cleanupGuestE2ETab();
+
   await login(process.env.ACCOUNT_B_EMAIL, process.env.ACCOUNT_B_PASSWORD);
   await page.waitForTimeout(1200);
   await assertAbsent(contentA, 'Account B');
