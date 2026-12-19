@@ -238,6 +238,9 @@ try {
   );
   if (!stillAuthenticated) throw new Error('Account modal bypassed the offline logout guard');
   if (!lastBrowserDialog) throw new Error('Offline logout did not explain why logout was blocked');
+  if (!(await page.locator('.cm-content').innerText()).includes(`${marker}_OFFLINE_PENDING`)) {
+    throw new Error('Pending offline edit disappeared when logout was blocked');
+  }
   await page.context().setOffline(false);
   await page.waitForFunction((id) => {
     const authKey = Object.keys(localStorage).find(
@@ -275,6 +278,9 @@ try {
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
   await page.waitForTimeout(1200);
   await assertAbsent(contentB, 'Account A');
+  if (!(await page.locator('.cm-content').innerText()).includes(`${marker}_OFFLINE_PENDING`)) {
+    throw new Error('Offline edit was not persisted to Account A cloud workspace after reconnect');
+  }
   await cleanupE2ETabsForCurrentAccount();
 
   console.log('PASS: guest/account isolation, account A/B isolation, reload persistence, offline logout guard, delete-queue preservation, and test-tab cleanup.');
