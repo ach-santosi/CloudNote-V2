@@ -87,14 +87,14 @@ export const TrashModal: React.FC<TrashModalProps> = ({
   };
 
   return (
-    <div data-testid="trash-modal" className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4">
-      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+    <div data-testid="trash-modal" className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[3px] sm:p-6">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/[0.09] dark:bg-[#171B22] dark:text-slate-100 max-h-[90dvh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 dark:border-white/[0.07]">
           <div>
             <h2 className="text-base font-semibold">
               Tempat Sampah ({trashedTabs.length})
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Tab terhapus disimpan otomatis 30 hari sebelum dibersihkan permanen.
             </p>
           </div>
@@ -120,19 +120,19 @@ export const TrashModal: React.FC<TrashModalProps> = ({
 
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {!isLoggedIn && (
-            <div className="rounded-lg border border-slate-700 bg-slate-950/80 p-3 text-xs text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] p-3 text-xs text-slate-500 dark:text-slate-400">
               Tempat Sampah menyimpan tab yang dihapus saat Anda login / tersinkron ke cloud.
             </div>
           )}
 
           {!isOnline && isLoggedIn && (
-            <div className="rounded-lg border border-amber-600/60 bg-amber-950/60 p-2.5 text-xs text-amber-200">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/[0.07] dark:text-amber-200">
               Anda sedang offline. Pemulihan dan hapus permanen akan disinkronkan otomatis saat online.
             </div>
           )}
 
           {notice && (
-            <div className="rounded-lg border border-emerald-700 bg-emerald-950/70 p-2.5 text-xs text-emerald-200 flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/[0.07] dark:text-emerald-300 flex items-center justify-between gap-2">
               <span className="break-all">{notice}</span>
               <button
                 type="button"
@@ -145,7 +145,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
           )}
 
           {trashedTabs.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-500">
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/[0.12] p-6 text-center text-xs text-slate-500">
               Tempat sampah kosong.
             </div>
           ) : (
@@ -158,14 +158,14 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                   <div
                     key={tab.id}
                     data-testid={`trash-item-${tab.id}`}
-                    className="rounded-xl border border-slate-800 bg-slate-950/90 p-3 space-y-2"
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 dark:border-white/[0.08] dark:bg-[#10141B]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-medium break-all text-slate-100">
+                        <div className="text-sm font-medium break-all text-slate-900 dark:text-slate-100">
                           {tab.title || 'Tanpa judul'}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                           Dihapus: {formatDeletedAt(tab.deleted_at)}
                           {daysLeft !== null && (
                             <span className="ml-1 text-amber-400">
@@ -227,7 +227,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
         </div>
 
         {trashedTabs.length > 0 && (
-          <div className="border-t border-slate-800 p-3 space-y-2">
+          <div className="border-t border-slate-200/80 p-4 dark:border-white/[0.07] space-y-2">
             {!confirmEmpty ? (
               <button
                 type="button"

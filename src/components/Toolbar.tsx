@@ -100,10 +100,10 @@ export function Toolbar({
   const closeMore = () => setMoreOpen(false);
 
   return (
-    <header className="relative z-50 flex h-12 items-center gap-0.5 border-b border-black/[0.06] bg-[#f7f7f5]/90 px-2 backdrop-blur dark:border-white/[0.06] dark:bg-[#10100f]/90">
+    <header className="relative z-50 flex min-h-14 items-center gap-1 border-b border-slate-200/80 bg-white/90 px-2.5 backdrop-blur dark:border-white/[0.07] dark:bg-[#0d1117]/90 sm:px-4">
       <input ref={fileInputRef} type="file" onChange={handleFileChange} className="hidden" />
 
-      <span className="px-2 text-[13px] font-medium tracking-tight">CloudPad</span>
+      <span className="px-2 text-[13px] font-medium tracking-tight">CloudNote</span>
 
       <button type="button" onClick={onNewTab} className="icon-btn" title="Tab baru">
         <FilePlus2 className="h-4 w-4" strokeWidth={1.5} />
@@ -116,7 +116,7 @@ export function Toolbar({
           type="button"
           onClick={onSaveDirect}
           data-on={activeTabIsDirectFile ? 'true' : 'false'}
-          className="icon-btn"
+          className="icon-btn hidden md:inline-flex"
           title="Simpan"
         >
           <Save className="h-4 w-4" strokeWidth={1.5} />
@@ -166,9 +166,12 @@ export function Toolbar({
           <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
         </button>
         {moreOpen && (
-          <div className="absolute left-0 top-10 z-40 w-48 rounded-xl border border-black/10 bg-[#fbfbfa] p-1 text-sm shadow-xl dark:border-white/10 dark:bg-[#1b1b19]">
+          <div className="absolute left-0 top-10 z-40 w-48 rounded-lg border border-slate-200/90 bg-white p-1.5 text-sm shadow-xl shadow-black/10 dark:border-white/[0.09] dark:bg-[#171b22] dark:shadow-black/30">
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onUndo(); closeMore(); }}>Undo</button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onRedo(); closeMore(); }}>Redo</button>
+            {canUseDirectFile && (
+              <button type="button" className="btn-quiet w-full text-left" onClick={() => { onSaveDirect(); closeMore(); }}>Simpan</button>
+            )}
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onExportFile(); closeMore(); }}>Unduh</button>
             {canShareFile && (
               <button type="button" className="btn-quiet w-full text-left" onClick={() => { onShareFile(); closeMore(); }}>Bagikan</button>
@@ -178,6 +181,10 @@ export function Toolbar({
             </button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onTransformCase('lower'); closeMore(); }}>huruf kecil</button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onTransformCase('upper'); closeMore(); }}>HURUF BESAR</button>
+            <button type="button" className="btn-quiet w-full text-left" onClick={() => { onOpenTrash(); closeMore(); }}>Sampah</button>
+            <button type="button" className="btn-quiet w-full text-left" onClick={() => { onToggleTheme(); closeMore(); }}>
+              {theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+            </button>
             {userEmail && (
               <button type="button" className="btn-quiet w-full text-left" onClick={() => { onLogout(); closeMore(); }}>Keluar</button>
             )}
@@ -195,13 +202,13 @@ export function Toolbar({
       )}
 
       <div className="ml-auto flex items-center">
-        <button type="button" onClick={onOpenTrash} className="icon-btn relative" title="Sampah">
+        <button type="button" onClick={onOpenTrash} className="icon-btn relative hidden md:inline-flex" title="Sampah">
           <Trash2 className="h-4 w-4" strokeWidth={1.5} />
           {trashCount > 0 && (
             <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[#1c1c1a] dark:bg-[#f3f3ef]" />
           )}
         </button>
-        <button type="button" onClick={onToggleTheme} className="icon-btn" title="Ganti tema">
+        <button type="button" onClick={onToggleTheme} className="icon-btn hidden md:inline-flex" title="Ganti tema">
           {theme === 'dark' ? (
             <Sun className="h-4 w-4" strokeWidth={1.5} />
           ) : (
@@ -211,7 +218,7 @@ export function Toolbar({
         <button
           type="button"
           onClick={onOpenAuth}
-          className="ml-1 h-8 max-w-[9rem] truncate rounded-full px-3 text-[12px] text-[#5f5f58] hover:bg-black/[0.05] dark:text-[#d4d4cc] dark:hover:bg-white/[0.06]"
+          className="ml-1 min-h-10 max-w-[9rem] truncate rounded-lg px-3 text-[12px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.07]"
           title={userEmail || 'Masuk'}
         >
           {userEmail ? userEmail.split('@')[0] : 'Masuk'}

@@ -49,10 +49,10 @@ export const TabBar: React.FC<TabBarProps> = ({
   return (
     <>
       {/* MOBILE COMPACT TAB SWITCHER (< 640px) */}
-      <div className="flex sm:hidden items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-[#0D1117] px-2.5 py-1.5">
+      <div className="flex sm:hidden items-center justify-between border-b border-slate-200/80 bg-slate-50/90 dark:border-white/[0.07] dark:bg-[#111820] px-2.5 py-1.5">
         <button
           onClick={() => setMobileDrawerOpen(true)}
-          className="flex items-center gap-2 min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] px-3 py-1.5 text-left"
+          className="flex items-center gap-2 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white dark:border-white/[0.09] dark:bg-[#171B22] px-3 py-1.5 text-left"
         >
           <span className={`text-[10px] font-mono font-bold ${getLangBadge(activeTab?.language).color}`}>
             {getLangBadge(activeTab?.language).badge}
@@ -67,7 +67,7 @@ export const TabBar: React.FC<TabBarProps> = ({
 
         <button
           onClick={onNewTab}
-          className="ml-2 flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shrink-0"
+          className="ml-2 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shrink-0"
           title="New Tab"
         >
           <Plus className="h-4 w-4" />
@@ -77,8 +77,8 @@ export const TabBar: React.FC<TabBarProps> = ({
       {/* MOBILE TAB DRAWER MODAL */}
       {mobileDrawerOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-sm sm:hidden">
-          <div className="max-h-[75dvh] rounded-t-2xl border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div className="max-h-[75dvh] rounded-t-3xl border border-slate-200 bg-white dark:border-white/[0.09] dark:bg-[#171B22] p-4 flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-white/[0.08]">
               <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Daftar Tab ({tabs.length})
               </span>
@@ -114,7 +114,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                     className={`flex items-center justify-between rounded-xl border px-3 py-2.5 ${
                       isActive
                         ? 'border-blue-500/40 bg-blue-500/10'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1117]'
+                        : 'border-slate-200/80 dark:border-white/[0.08] bg-slate-50 dark:bg-[#111820]'
                     }`}
                   >
                     {editingId === tab.id ? (
@@ -189,7 +189,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       )}
 
       {/* DESKTOP & TABLET HORIZONTAL TAB BAR (>= 640px) */}
-      <div className="hidden sm:flex items-center border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0D1117] px-1.5 pt-1 gap-1 overflow-x-auto no-scrollbar">
+      <div className="hidden sm:flex items-center border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-100 dark:bg-[#0D1117] px-1.5 pt-1 gap-1 overflow-x-auto no-scrollbar">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
           const badge = getLangBadge(tab.language);
@@ -200,9 +200,9 @@ export const TabBar: React.FC<TabBarProps> = ({
               onClick={() => onSelectTab(tab.id)}
               onDoubleClick={() => startRename(tab)}
               title="Double-click to rename"
-              className={`group relative flex items-center gap-2 min-w-[120px] max-w-[210px] h-9 px-3 rounded-t-lg border-t border-x cursor-pointer transition select-none shrink-0 ${
+              className={`group relative flex items-center gap-2 min-w-[120px] max-w-[210px] h-10 px-3 rounded-xl border cursor-pointer transition-colors duration-150 select-none shrink-0 ${
                 isActive
-                  ? 'bg-white dark:bg-[#161B22] border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-medium'
+                  ? 'bg-white dark:bg-[#171B22] border-slate-200/80 dark:border-white/[0.08] text-slate-900 dark:text-slate-100 font-medium'
                   : 'bg-transparent border-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/40'
               }`}
             >
@@ -256,7 +256,7 @@ export const TabBar: React.FC<TabBarProps> = ({
         <button
           onClick={onNewTab}
           title="New Tab"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-200 transition shrink-0 ml-0.5"
+          className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.07] hover:text-slate-200 transition shrink-0 ml-0.5"
         >
           <Plus className="h-4 w-4" />
         </button>

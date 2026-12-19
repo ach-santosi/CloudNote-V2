@@ -3,7 +3,6 @@ import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { githubDark, githubLight } from '@uiw/codemirror-theme-github';
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import { search, findNext, findPrevious } from '@codemirror/search';
-import { Trash2 } from 'lucide-react';
 
 import { getLanguageExtension } from './utils/languages';
 import {
@@ -184,7 +183,7 @@ export default function App() {
   );
 
   return (
-    <div className="flex flex-col h-[100dvh] w-full bg-white dark:bg-[#0D1117] text-slate-900 dark:text-slate-100 overflow-hidden">
+    <div className="flex flex-col h-[100dvh] w-full bg-[var(--app-bg)] text-[var(--text)] overflow-hidden">
       <Toolbar
         theme={settings.theme}
         onToggleTheme={settings.toggleTheme}
@@ -209,6 +208,8 @@ export default function App() {
         onSaveDirect={tabActions.handleSaveDirect}
         canShareFile={canShareFile}
         onShareFile={tabActions.handleShareFile}
+        trashCount={sync.trashedTabs.length}
+        onOpenTrash={() => setTrashModalOpen(true)}
       />
 
       <TabBar
@@ -236,20 +237,7 @@ export default function App() {
           basicSetup={BASIC_SETUP}
         />
 
-        <button
-          type="button"
-          onClick={() => setTrashModalOpen(true)}
-          className="fixed bottom-24 left-2 z-40 flex items-center gap-1.5 rounded-full border border-slate-600 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg hover:bg-slate-800"
-          title="Tempat Sampah"
-        >
-          <Trash2 className="w-4 h-4" />
-          <span>Sampah</span>
-          {sync.trashedTabs.length > 0 && (
-            <span className="ml-0.5 rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-              {sync.trashedTabs.length}
-            </span>
-          )}
-        </button>
+
       </main>
 
       <MobileAccessoryBar

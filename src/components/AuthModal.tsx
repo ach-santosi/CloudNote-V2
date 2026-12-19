@@ -247,11 +247,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-3">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl p-4 max-h-[92dvh] overflow-y-auto">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[3px]">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-white/[0.09] dark:bg-[#171B22] dark:text-slate-100 sm:p-6 max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-base font-semibold">
-            {view === 'login' && 'Masuk ke CloudPad++'}
+            {view === 'login' && 'Masuk ke CloudNote'}
             {view === 'signup' && 'Daftar Akun'}
             {view === 'forgot' && 'Lupa Password'}
             {view === 'update-password' && 'Atur Password Baru'}
@@ -260,7 +260,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sm"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/[0.07]"
           >
             ×
           </button>
@@ -294,7 +294,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
                 placeholder="nama@email.com"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
 
@@ -307,7 +307,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
                   placeholder="Password"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 pr-16 text-sm outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 pr-16 text-sm outline-none focus:border-blue-500"
                 />
                 <button
                   type="button"
@@ -322,7 +322,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={loading || !isSupabaseConfigured}
-              className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
+              className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
             >
               {loading ? 'Memproses...' : 'Masuk'}
             </button>
@@ -362,7 +362,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
                 placeholder="nama@email.com"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
 
@@ -374,7 +374,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
                 placeholder="Password"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
 
@@ -386,14 +386,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
                 placeholder="Ulangi password"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading || !isSupabaseConfigured}
-              className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
+              className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
             >
               {loading ? 'Memproses...' : 'Daftar'}
             </button>
@@ -427,14 +427,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
                 placeholder="nama@email.com"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading || !isSupabaseConfigured}
-              className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
+              className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
             >
               {loading ? 'Mengirim...' : 'Kirim Link Reset'}
             </button>
@@ -468,7 +468,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
                 placeholder="Password baru"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
 
@@ -480,14 +480,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
                 placeholder="Ulangi password baru"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading || !isSupabaseConfigured}
-              className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
+              className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white"
             >
               {loading ? 'Menyimpan...' : 'Simpan Password Baru'}
             </button>
@@ -511,7 +511,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {view === 'account' && user && (
           <div className="space-y-3">
-            <div className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs space-y-1">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.09] dark:bg-[#10141B] p-3 text-xs space-y-1">
               <div>
                 <span className="text-slate-400">Email:</span>{' '}
                 <span className="font-mono break-all">{user.email}</span>
