@@ -93,6 +93,8 @@ export const TabBar: React.FC<TabBarProps> = ({
                   <Plus className="h-3.5 w-3.5" /> Tab Baru
                 </button>
                 <button
+                  type="button"
+                  aria-label="Tutup daftar tab"
                   onClick={() => setMobileDrawerOpen(false)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
                 >
