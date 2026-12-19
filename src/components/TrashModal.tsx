@@ -109,6 +109,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
             </button>
             <button
               type="button"
+              data-testid="trash-modal-close"
               onClick={onClose}
               className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sm"
             >
