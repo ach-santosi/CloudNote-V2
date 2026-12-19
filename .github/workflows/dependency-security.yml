@@ -66,5 +66,6 @@ jobs:
             echo "No lockfile changes to commit."
           else
             git commit -m "build: add npm lockfile for reproducible installs"
+            git pull --rebase origin "$GITHUB_REF_NAME"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
