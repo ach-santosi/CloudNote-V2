@@ -55,7 +55,7 @@ jobs:
       - name: Assemble site without changing stable files
         run: |
           mkdir -p publish
-          find gh-pages-content -mindepth 1 -maxdepth 1 ! -name .git -exec cp -a {} publish/ \\;
+          tar -C gh-pages-content --exclude=.git -cf - . | tar -C publish -xf -
           rm -rf publish/preview
           mkdir -p publish/preview
           cp -a dist/. publish/preview/
