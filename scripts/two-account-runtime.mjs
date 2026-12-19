@@ -7,6 +7,11 @@ for (const key of required) {
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+let lastBrowserDialog = null;
+page.on('dialog', async (dialog) => {
+  lastBrowserDialog = dialog.message();
+  await dialog.accept();
+});
 const marker = `CLOUDNOTE_E2E_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const contentA = `${marker}_PRIVATE_CONTENT_A`;
 const contentB = `${marker}_PRIVATE_CONTENT_B`;
@@ -23,8 +28,14 @@ async function login(email, password) {
 
 async function logoutSafely() {
   await page.getByTitle('Lainnya').click();
+  lastBrowserDialog = null;
   await page.getByRole('button', { name: 'Keluar', exact: true }).click({ force: true });
-  await page.getByRole('button', { name: 'Masuk', exact: true }).waitFor();
+  try {
+    await page.locator('header button[title="Masuk"]').waitFor({ timeout: 10000 });
+  } catch {
+    const accountButton = await page.locator('header button').last().getAttribute('title').catch(() => 'unknown');
+    throw new Error(`Logout did not complete; account still appears signed in (${accountButton}). ${lastBrowserDialog ? `Application message: ${lastBrowserDialog}` : 'No application dialog was shown.'}`);
+  }
 }
 
 async function createTestNote(content) {
