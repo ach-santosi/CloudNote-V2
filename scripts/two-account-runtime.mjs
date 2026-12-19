@@ -177,7 +177,7 @@ async function cleanupE2ETabsForCurrentAccount() {
       ? tabs
           .filter((tab) =>
             typeof tab.content === 'string' &&
-            /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB]$/.test(tab.content)
+            /^CLOUDNOTE_E2E_.*_PRIVATE_CONTENT_[AB](?:\nCLOUDNOTE_E2E_.*_OFFLINE_PENDING)?$/.test(tab.content)
           )
           .map((tab) => tab.id)
       : ['invalid-tabs'];
@@ -229,7 +229,7 @@ try {
   await page.waitForTimeout(900);
   await page.context().setOffline(true);
   await page.locator('.cm-content[contenteditable="true"]').click();
-  await page.keyboard.type(`\\n${marker}_OFFLINE_PENDING`);
+  await page.keyboard.type(`\n${marker}_OFFLINE_PENDING`);
   await page.waitForTimeout(1200);
   await logoutFromAccountModal(process.env.ACCOUNT_A_EMAIL);
   await page.waitForTimeout(400);
