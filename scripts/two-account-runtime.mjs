@@ -28,7 +28,7 @@ async function logoutSafely() {
 }
 
 async function createTestNote(content) {
-  await page.getByTitle('New Tab').click();
+  await page.getByRole('button', { name: 'New Tab', exact: true }).first().click();
   await page.locator('.cm-content[contenteditable="true"]').click();
   await page.keyboard.type(content);
   await page.waitForTimeout(1800);
