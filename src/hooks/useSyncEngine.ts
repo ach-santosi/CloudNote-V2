@@ -92,6 +92,7 @@ export function useSyncEngine({
     const nextTrash = readTrashedTabs();
     trashedTabsRef.current = nextTrash;
     pendingHardDeletesRef.current.clear();
+    restoringIdsRef.current.clear();
     try {
       const raw = localStorage.getItem(
         getScopedStorageKey(PENDING_HARD_DELETES_KEY, storageScope)
