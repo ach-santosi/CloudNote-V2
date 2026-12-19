@@ -1,0 +1,53 @@
+name: Deploy Visual Preview
+
+on:
+  workflow_run:
+    workflows: ["Build Check"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Share the same lock as the stable Pages deployment.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_branch == 'feat/custom-hybrid-ui-prototype')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout approved prototype branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'feat/custom-hybrid-ui-prototype' }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build visual preview
+        run: npm run build -- --base /CloudNote-V2/preview/
+
+      - name: Publish only the preview directory
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          destination_dir: preview
+          keep_files: true
+          user_name: github-actions[bot]
+          user_email: github-actions[bot]@users.noreply.github.com
+          commit_message: Deploy CloudNote visual preview
