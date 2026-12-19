@@ -56,7 +56,8 @@ export default function App() {
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const editorActions = useEditorActions(editorRef);
 
-  const tabsState = useTabsState();
+  const storageScope = user?.id ?? 'guest';
+  const tabsState = useTabsState(storageScope);
 
   const sync = useSyncEngine({
     user,
@@ -70,6 +71,7 @@ export default function App() {
     clearDirty: tabsState.clearDirty,
     pendingDeletesRef: tabsState.pendingDeletesRef,
     mutatePendingDeletes: tabsState.mutatePendingDeletes,
+    storageScope,
   });
 
   const tabActions = useTabActions({
