@@ -270,7 +270,7 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale 
     const url = new URL('/rest/v1/notes', projectUrl);
     url.searchParams.set('select', 'id,content,deleted_at');
     url.searchParams.set('user_id', 'eq.' + userId);
-    url.searchParams.set('content', 'like.*CLOUDNOTE_E2E_*_PRIVATE_CONTENT_[AB]*');
+    url.searchParams.set('content', 'like.*CLOUDNOTE_E2E_*_PRIVATE_CONTENT_*');
     const headers = { apikey: anonKey, Authorization: 'Bearer ' + accessToken };
     const response = await fetch(url, { headers });
     if (!response.ok) {
@@ -311,7 +311,7 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale 
     const url = new URL('/rest/v1/notes', projectUrl);
     url.searchParams.set('select', 'id,content,deleted_at');
     url.searchParams.set('user_id', 'eq.' + userId);
-    url.searchParams.set('content', 'like.*CLOUDNOTE_E2E_*_PRIVATE_CONTENT_[AB]*');
+    url.searchParams.set('content', 'like.*CLOUDNOTE_E2E_*_PRIVATE_CONTENT_*');
     const response = await fetch(url, {
       headers: { apikey: anonKey, Authorization: 'Bearer ' + accessToken },
     });
