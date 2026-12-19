@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   AlignLeft, Archive, ArrowDownToLine, ArrowUpRight, Check,
   ChevronDown, CircleHelp, Command, FileCode2, FilePlus2, FileText,
-  Folder, Inbox, Layers3, MoreHorizontal, Moon,
+  Folder, Inbox, Layers3, MoreHorizontal, Moon, Code2,
   PanelLeftClose, Plus, Search, Settings2, Sparkles, Sun, Trash2, X,
 } from 'lucide-react';
 import './design-prototype.css';
@@ -26,8 +26,12 @@ export default function DesignPrototype() {
   const [notice, setNotice] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [trash, setTrash] = useState<Note[]>([]);
+  const [editorMode, setEditorMode] = useState<'auto' | 'writing' | 'code' | 'plain'>('auto');
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const active = notes.find((note) => note.id === activeId) ?? notes[0];
+  const detectedMode = /^(typescript|javascript|tsx|jsx|python|java|c\+\+|c#|go|rust|sql|html|css|json|bash|shell)$/i.test(active.language) ? 'code' : active.language.toLowerCase() === 'markdown' ? 'writing' : 'plain';
+  const effectiveMode = editorMode === 'auto' ? detectedMode : editorMode;
+  const modeLabel = effectiveMode === 'code' ? 'Code editor' : effectiveMode === 'writing' ? 'Writing' : 'Plain text';
   const matches = useMemo(() => notes.filter((note) => (note.title + note.content).toLowerCase().includes(query.toLowerCase())), [notes, query]);
   const announce = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2200); };
   const updateContent = (content: string) => setNotes((current) => current.map((note) => note.id === activeId ? { ...note, content, dirty: true } : note));
@@ -83,11 +87,11 @@ export default function DesignPrototype() {
           <div className="cn-document-wrap">
             <div className="cn-document-topline"><div className="cn-document-path"><span>MY NOTES</span><span>/</span><span>PERSONAL</span></div><div className="cn-document-menu"><button onClick={() => duplicateNote(active)} title="Duplicate"><FilePlus2 size={16}/></button><button onClick={exportText} title="Export"><ArrowDownToLine size={16}/></button><button onClick={() => renameNote(active)} title="Rename"><MoreHorizontal size={17}/></button></div></div>
             <div className="cn-paper">
-              <div className="cn-paper-meta"><span className="cn-note-type"><FileText size={13}/>{active.language}</span><span className="cn-meta-separator">·</span><span>Edited just now</span><span className="cn-meta-spacer"/><span className="cn-private-label"><span/>PRIVATE NOTE</span></div>
+              <div className="cn-paper-meta"><span className="cn-note-type">{effectiveMode === 'code' ? <Code2 size={13}/> : <FileText size={13}/>} {active.language}</span><span className="cn-meta-separator">·</span><span>{modeLabel}</span><span className="cn-meta-spacer"/><div className="cn-mode-switch" role="group" aria-label="Editor mode">{(['auto','writing','code','plain'] as const).map((mode) => <button key={mode} type="button" className={editorMode === mode ? 'active' : ''} onClick={() => setEditorMode(mode)} aria-pressed={editorMode === mode}>{mode === 'auto' ? 'Auto' : mode === 'writing' ? 'Writing' : mode === 'code' ? 'Code' : 'Plain'}</button>)}</div></div>
               <input className="cn-title-input" aria-label="Note title" value={active.title} onChange={(event) => setNotes((current) => current.map((note) => note.id === activeId ? { ...note, title: event.target.value, dirty: true } : note))}/>
               <div className="cn-title-underline"/>
-              <textarea ref={editorRef} aria-label="Document editor prototype" spellCheck={false} value={active.content} onChange={(event) => updateContent(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); savePreview(); } if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); } }} className="cn-editor-text" placeholder="Start with a thought..."/>
-              <div className="cn-paper-footer"><span><Command size={12}/> <b>S</b> to save</span><span>{active.dirty ? 'Unsaved changes in this preview' : 'Saved in this preview'}</span></div>
+              <textarea ref={editorRef} aria-label={modeLabel + ' editor prototype'} spellCheck={effectiveMode !== 'code'} value={active.content} onChange={(event) => updateContent(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); savePreview(); } if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); } }} className={'cn-editor-text ' + (effectiveMode === 'code' ? 'mode-code' : effectiveMode === 'plain' ? 'mode-plain' : 'mode-writing')} placeholder={effectiveMode === 'code' ? 'Write your code...' : 'Start with a thought...'}/>
+              <div className="cn-paper-footer"><span><Command size={12}/> <b>S</b> to save</span><span>{effectiveMode === 'code' ? 'Indentation · UTF-8' : effectiveMode === 'writing' ? 'Distraction-free writing' : 'Plain text'} <i className="cn-footer-separator">·</i> {active.dirty ? 'Unsaved changes' : 'Saved in this preview'}</span></div>
             </div>
           </div>
           <aside className="cn-inspector"><div className="cn-inspector-heading"><span>YOUR NOTES</span><button onClick={addNote}><Plus size={15}/></button></div><div className="cn-note-list">{notes.map((note, index) => <button key={note.id} className={'cn-note-card ' + (activeId === note.id ? 'active' : '')} onClick={() => setActiveId(note.id)}><span className="cn-note-card-icon">{note.language === 'TypeScript' ? <FileCode2 size={15}/> : <FileText size={15}/>}</span><span className="cn-note-card-copy"><b>{note.title}</b><small>{note.content.replace(/\s+/g, ' ').slice(0, 56) || 'An empty note'}</small><em>{index === 0 ? 'Just now' : index === 1 ? 'Yesterday' : 'Last week'}</em></span>{note.dirty && <i className="cn-note-dirty"/>}</button>)}</div><div className="cn-inspector-bottom"><button onClick={() => removeNote(active)}><Trash2 size={14}/>Move to trash</button><button onClick={exportText}><ArrowDownToLine size={14}/>Export note</button></div></aside>
