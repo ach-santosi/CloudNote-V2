@@ -88,7 +88,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
 
   return (
     <div data-testid="trash-modal" className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[3px] sm:p-6">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/[0.09] dark:bg-[#171B22] dark:text-slate-900 dark:text-slate-100 max-h-[90dvh] flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/[0.09] dark:bg-[#171B22] dark:text-slate-100 max-h-[90dvh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 dark:border-white/[0.07]">
           <div>
             <h2 className="text-base font-semibold">
