@@ -1,0 +1,70 @@
+name: Deploy Development Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch or commit to build as the development preview
+        required: true
+        default: feat/custom-hybrid-ui-prototype
+        type: string
+
+permissions:
+  contents: write
+
+# Must match the stable deployment workflow to prevent concurrent gh-pages writes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.ref == 'feat/custom-hybrid-ui-prototype' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout development source
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || inputs.source_ref }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build development preview
+        run: npm run build -- --base /CloudNote-V2/preview/
+
+      # Read the latest stable site only after acquiring the shared concurrency lock.
+      - name: Checkout current Pages content
+        uses: actions/checkout@v5
+        with:
+          ref: gh-pages
+          path: gh-pages-content
+
+      - name: Assemble site without changing stable files
+        run: |
+          mkdir -p publish
+          tar -C gh-pages-content --exclude=.git -cf - . | tar -C publish -xf -
+          rm -rf publish/preview
+          mkdir -p publish/preview
+          cp -a dist/. publish/preview/
+
+      - name: Publish combined site
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./publish
+          user_name: github-actions[bot]
+          user_email: github-actions[bot]@users.noreply.github.com
+          commit_message: Deploy development preview

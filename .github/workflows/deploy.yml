@@ -10,6 +10,7 @@ on:
 permissions:
   contents: write
 
+# Share one lock with the preview workflow: both update the same gh-pages branch.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -23,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout
+      - name: Checkout application source
         uses: actions/checkout@v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -36,17 +37,31 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Build for GitHub Pages
+      - name: Build stable application
         run: npm run build -- --base /CloudNote-V2/
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
-      - name: Publish gh-pages
+      # Read the latest published preview only after acquiring the shared concurrency lock.
+      - name: Checkout current Pages content
+        uses: actions/checkout@v5
+        with:
+          ref: gh-pages
+          path: gh-pages-content
+
+      - name: Preserve development preview
+        run: |
+          mkdir -p dist/preview
+          if [ -d gh-pages-content/preview ]; then
+            cp -a gh-pages-content/preview/. dist/preview/
+          fi
+
+      - name: Publish combined site
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
-          commit_message: Deploy CloudNote-V2
+          commit_message: Deploy stable CloudNote-V2 and preserve preview
