@@ -225,7 +225,18 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale 
   }
 
   if (testTrashIds.length > 0) {
-    await page.locator('button[title="Sampah"]').click();
+    const desktopTrashButton = page.locator('header button[title="Sampah"]');
+    if (await desktopTrashButton.isVisible().catch(() => false)) {
+      await desktopTrashButton.click();
+    } else {
+      // The compact mobile toolbar intentionally moves Trash into the More menu.
+      const moreButton = page.locator('header button[title="Lainnya"]');
+      await moreButton.waitFor({ state: 'visible' });
+      await moreButton.click();
+      const mobileTrashAction = page.locator('header').getByRole('button', { name: 'Sampah', exact: true });
+      await mobileTrashAction.waitFor({ state: 'visible' });
+      await mobileTrashAction.click();
+    }
     await page.getByRole('heading', { name: /^Tempat Sampah/ }).waitFor({ state: 'visible' });
 
     for (const id of testTrashIds) {
