@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  AlignLeft, Archive, ArrowDownToLine, ArrowUpRight, BookOpen, Check,
+  AlignLeft, Archive, ArrowDownToLine, ArrowUpRight, Check,
   ChevronDown, CircleHelp, Command, FileCode2, FilePlus2, FileText,
-  Folder, FolderPlus, Hash, Inbox, Layers3, MoreHorizontal, Moon,
+  Folder, Inbox, Layers3, MoreHorizontal, Moon,
   PanelLeftClose, Plus, Search, Settings2, Sparkles, Sun, Trash2, X,
 } from 'lucide-react';
 import './design-prototype.css';
