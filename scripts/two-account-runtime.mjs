@@ -225,7 +225,7 @@ async function cleanupE2ETrashForCurrentAccount(expectedTabIds = [], purgeStale 
   }
 
   if (testTrashIds.length > 0) {
-    await page.locator('button[title="Tempat Sampah"]').click();
+    await page.locator('button[title="Sampah"]').click();
     await page.getByRole('heading', { name: /^Tempat Sampah/ }).waitFor({ state: 'visible' });
 
     for (const id of testTrashIds) {
