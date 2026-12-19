@@ -1,0 +1,58 @@
+name: Two-account runtime validation
+
+on:
+  push:
+    branches:
+      - "fix/stage-1-account-data-safety"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: two-account-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  two-account-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+
+      - name: Build app with Supabase configuration
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Start preview server
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/cloudnote-preview.log 2>&1 &
+          npx --yes wait-on http://127.0.0.1:4173
+
+      - name: Validate account isolation in browser
+        run: node scripts/two-account-runtime.mjs
+        env:
+          BASE_URL: http://127.0.0.1:4173
+          ACCOUNT_A_EMAIL: ${{ secrets.CLOUDNOTE_ACCOUNT_A_EMAIL }}
+          ACCOUNT_A_PASSWORD: ${{ secrets.CLOUDNOTE_ACCOUNT_A_PASSWORD }}
+          ACCOUNT_B_EMAIL: ${{ secrets.CLOUDNOTE_ACCOUNT_B_EMAIL }}
+          ACCOUNT_B_PASSWORD: ${{ secrets.CLOUDNOTE_ACCOUNT_B_PASSWORD }}
