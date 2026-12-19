@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   unzip:
@@ -56,3 +57,10 @@ jobs:
           body: |
             This pull request contains files extracted from a ZIP archive uploaded to the source branch.
             Review all extracted files before merging.
+
+      - name: Trigger required checks for the generated PR branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run build.yml --ref automation/unzip-archive
+          gh workflow run two-account-runtime.yml --ref automation/unzip-archive
