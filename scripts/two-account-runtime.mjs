@@ -20,12 +20,12 @@ const contentB = `${marker}_PRIVATE_CONTENT_B`;
 
 async function login(email, password) {
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
-  await page.getByRole('heading', { name: 'Masuk ke CloudPad++' }).waitFor();
+  await page.getByRole('heading', { name: 'Masuk ke CloudNote' }).waitFor();
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Masuk', exact: true }).last().click();
   await page.getByRole('button', { name: new RegExp(email.split('@')[0]) }).waitFor();
-  await page.getByRole('heading', { name: 'Masuk ke CloudPad++' }).waitFor({ state: 'detached' });
+  await page.getByRole('heading', { name: 'Masuk ke CloudNote' }).waitFor({ state: 'detached' });
 }
 
 async function logoutSafely() {
