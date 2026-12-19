@@ -298,8 +298,7 @@ try {
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
   await page.waitForTimeout(800);
   await assertAbsent(contentGuest, 'Account A');
-  const cleanedTabIds = await cleanupE2ETabsForCurrentAccount();
-  await cleanupE2ETrashForCurrentAccount(cleanedTabIds);
+  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount());
   await createTestNote(contentA);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -364,8 +363,7 @@ try {
   await login(process.env.ACCOUNT_B_EMAIL, process.env.ACCOUNT_B_PASSWORD);
   await page.waitForTimeout(1200);
   await assertAbsent(contentA, 'Account B');
-  const cleanedTabIds = await cleanupE2ETabsForCurrentAccount();
-  await cleanupE2ETrashForCurrentAccount(cleanedTabIds);
+  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount());
   await createTestNote(contentB);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -373,8 +371,7 @@ try {
     throw new Error('Account B test note did not survive reload');
   }
 
-  const cleanedTabIds = await cleanupE2ETabsForCurrentAccount();
-  await cleanupE2ETrashForCurrentAccount(cleanedTabIds);
+  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount());
   await logoutSafely();
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
   await page.waitForTimeout(1200);
@@ -382,8 +379,7 @@ try {
   if (!(await page.locator('.cm-content').innerText()).includes(`${marker}_OFFLINE_PENDING`)) {
     throw new Error('Offline edit was not persisted to Account A cloud workspace after reconnect');
   }
-  const cleanedTabIds = await cleanupE2ETabsForCurrentAccount();
-  await cleanupE2ETrashForCurrentAccount(cleanedTabIds);
+  await cleanupE2ETrashForCurrentAccount(await cleanupE2ETabsForCurrentAccount());
 
   console.log('PASS: guest/account isolation, account A/B isolation, reload persistence, offline logout guard, delete-queue preservation, and test-tab cleanup.');
 } finally {
