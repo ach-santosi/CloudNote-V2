@@ -23,7 +23,7 @@ async function login(email, password) {
 
 async function logoutSafely() {
   await page.getByTitle('Lainnya').click();
-  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click({ force: true });
   await page.getByRole('button', { name: 'Masuk', exact: true }).waitFor();
 }
 
