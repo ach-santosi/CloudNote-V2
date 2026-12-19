@@ -86,18 +86,31 @@ async function createTestNote(content) {
   }
 }
 
-async function closeTestNote() {
-  // The mobile tab drawer exposes a Close control for each tab when more than one exists.
-  const activeTabName = await page.locator('.flex.sm\\:hidden button').first().innerText();
-  await page.locator('.flex.sm\\:hidden button').first().click();
-  const closeButtons = page.getByTitle('Close');
-  if (await closeButtons.count() === 0) {
-    throw new Error('Could not find the disposable E2E note tab to clean up');
+async function closeTestNote(expectedContent) {
+  const editor = page.locator('.cm-content[contenteditable="true"]');
+  const activeContent = await editor.innerText();
+  if (!activeContent.includes(expectedContent)) {
+    throw new Error('Refusing to close a tab that does not contain the expected E2E marker');
   }
-  await closeButtons.last().click();
+
+  const mobileTabButton = page.locator('.flex.sm\\:hidden button').first();
+  const activeTabName = await mobileTabButton.locator('span').nth(1).innerText();
+  await mobileTabButton.click();
+
+  const activeTabRow = page
+    .locator('.fixed.inset-0.z-50 .mt-2 > div')
+    .filter({ hasText: activeTabName });
+  const closeButton = activeTabRow.getByTitle('Close');
+  if (await closeButton.count() !== 1) {
+    throw new Error(`Could not uniquely identify the E2E tab to clean up: ${activeTabName}`);
+  }
+  await closeButton.click();
+  await page.getByRole('button', { name: 'Tutup daftar tab' }).click();
+  await page.locator('.fixed.inset-0.z-50').waitFor({ state: 'detached' });
   await page.waitForTimeout(900);
-  if ((await page.locator('.cm-content').innerText()).includes(activeTabName.trim())) {
-    // The active tab label may be shared by multiple untitled tabs; content check below is authoritative.
+
+  if ((await editor.innerText()).includes(expectedContent)) {
+    throw new Error('E2E marker remained in the editor after closing its tab');
   }
 }
 
@@ -129,12 +142,12 @@ try {
     throw new Error('Account B test note did not survive reload');
   }
 
-  await closeTestNote();
+  await closeTestNote(contentB);
   await logoutSafely();
   await login(process.env.ACCOUNT_A_EMAIL, process.env.ACCOUNT_A_PASSWORD);
   await page.waitForTimeout(1200);
   await assertAbsent(contentB, 'Account A');
-  await closeTestNote();
+  await closeTestNote(contentA);
 
   console.log('PASS: account A/B isolation, switching, reload persistence, and test-tab cleanup.');
 } finally {
