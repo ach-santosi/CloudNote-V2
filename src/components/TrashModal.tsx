@@ -87,7 +87,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4">
+    <div data-testid="trash-modal" className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4">
       <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
           <div>
@@ -156,6 +156,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                 return (
                   <div
                     key={tab.id}
+                    data-testid={`trash-item-${tab.id}`}
                     className="rounded-xl border border-slate-800 bg-slate-950/90 p-3 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
