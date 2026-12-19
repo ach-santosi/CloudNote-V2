@@ -2,8 +2,10 @@
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/.env.example
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/.github/workflows/auto-unzip.yml
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/.github/workflows/build.yml
+https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/.github/workflows/deploy.yml
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/.github/workflows/list-urls.yml
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/.gitignore
+https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/FILE_URLS.txt
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/README.md
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/eslint.config.js
 https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/index.html
@@ -51,8 +53,10 @@ https://raw.githubusercontent.com/ach-santosi/CloudNote-V2/main/vitest.config.ts
 https://github.com/ach-santosi/CloudNote-V2/blob/main/.env.example
 https://github.com/ach-santosi/CloudNote-V2/blob/main/.github/workflows/auto-unzip.yml
 https://github.com/ach-santosi/CloudNote-V2/blob/main/.github/workflows/build.yml
+https://github.com/ach-santosi/CloudNote-V2/blob/main/.github/workflows/deploy.yml
 https://github.com/ach-santosi/CloudNote-V2/blob/main/.github/workflows/list-urls.yml
 https://github.com/ach-santosi/CloudNote-V2/blob/main/.gitignore
+https://github.com/ach-santosi/CloudNote-V2/blob/main/FILE_URLS.txt
 https://github.com/ach-santosi/CloudNote-V2/blob/main/README.md
 https://github.com/ach-santosi/CloudNote-V2/blob/main/eslint.config.js
 https://github.com/ach-santosi/CloudNote-V2/blob/main/index.html
