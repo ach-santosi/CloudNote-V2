@@ -59,7 +59,7 @@ async function logoutSafely() {
   });
 
   lastBrowserDialog = null;
-  await logoutButton.click({ force: true, timeout: 15000 });
+  await logoutButton.click({ timeout: 15000 });
   try {
     // Logout first flushes pending cloud work; allow a realistic network window.
     await page.locator('header button[title="Masuk"]').waitFor({ timeout: 60000 });
