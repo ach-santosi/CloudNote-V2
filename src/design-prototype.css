@@ -144,7 +144,7 @@
  .cn-header{height:52px;min-height:52px;padding:0 11px}.cn-header-left,.cn-header-actions{gap:7px}
  .cn-header-context{display:none}.cn-save-state{font-size:0}.cn-save-state i{width:7px;height:7px}
  .cn-header-icon{width:29px}.cn-new-button{height:31px;padding:0 9px}
-  .cn-document-wrap{padding:0 8px 6px}.cn-document-topline{height:36px;min-height:36px}
+ .cn-document-wrap{padding:0 8px 6px}.cn-document-topline{height:36px;min-height:36px}
  .cn-paper{min-height:calc(100% - 36px);padding:12px 20px 6px}.cn-title-input{font-size:29px}
  .cn-editor-text{margin-top:12px;font-size:13px;line-height:1.85}
  .cn-footer{padding:0 10px;font-size:7px}.cn-footer>div{gap:7px}
@@ -160,7 +160,6 @@
  .cn-paper-footer span:last-child{max-width:120px;text-align:right}
 }
 @media(prefers-reduced-motion:reduce){.cn-app *{transition:none!important;scroll-behavior:auto!important}}
-
 
 /* macOS-inspired finish: warm graphite layers, deliberate corner radii, quiet motion */
 .cn-app{background:var(--canvas);color:var(--ink)}
@@ -197,4 +196,22 @@
  .cn-side-link,.cn-rail-toggle,.cn-header-icon,.cn-document-menu button,
  .cn-side-label-row button,.cn-inspector-heading button,.cn-new-button,
  .cn-mode-switch button,.cn-note-card{transition:none!important}
+}
+
+/* Reference match: a distinct, deep-graphite editor sheet with a soft rounded boundary. */
+.cn-app:not(.theme-light) .cn-paper{
+  padding:18px clamp(20px,2.5vw,36px) 12px;
+  border:1px solid rgba(245,245,247,.075);
+  border-radius:18px;
+  background:#080b10;
+  box-shadow:0 8px 26px rgba(0,0,0,.16);
+}
+.cn-app:not(.theme-light) .cn-paper-footer{border-color:rgba(245,245,247,.10)}
+.cn-app:not(.theme-light) .cn-paper-meta{color:#8e969f}
+.cn-app:not(.theme-light) .cn-document-wrap{padding-bottom:12px}
+@media(max-width:760px){
+ .cn-app:not(.theme-light) .cn-paper{padding:16px 18px 10px;border-radius:16px}
+}
+@media(max-width:420px){
+ .cn-app:not(.theme-light) .cn-paper{padding:14px 14px 8px;border-radius:14px}
 }
