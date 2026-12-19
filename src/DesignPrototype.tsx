@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, AlignLeft, Bell, Check, CheckCircle2, ChevronDown, Cloud,
-  Code2, Command, Copy, Download, FilePlus2, FileText, FolderOpen, Keyboard,
-  LogOut, MoreHorizontal, Moon, PanelLeftClose, Plus, Redo2, Search, Settings2,
-  Share2, Sun, Trash2, Undo2, WifiOff, WrapText, X, ZoomIn, ZoomOut,
+  AlertCircle, AlignLeft, Check, CheckCircle2, ChevronDown, Cloud,
+  Code2, Copy, Download, FilePlus2, FileText, FolderOpen, Keyboard,
+  LogOut, MoreHorizontal, Moon, Plus, Redo2, Search, Settings2,
+  Sun, Trash2, Undo2, WifiOff, WrapText, X, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import './design-prototype.css';
 
