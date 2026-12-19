@@ -24,7 +24,7 @@ TEKNOLOGI
 - Frontend  : Vite, React, TypeScript, Tailwind CSS
 - Editor    : CodeMirror 6 (@uiw/react-codemirror)
 - Backend   : Supabase (Auth, PostgreSQL, RLS, Realtime, pg_cron)
-- Hosting   : Vercel / Cloudflare Pages
+- Hosting   : Vercel / GitHub Pages
 - CI/CD     : GitHub Actions (lint, test, build, deploy Pages)
 
 ============================================================
@@ -34,10 +34,11 @@ CI/CD (GITHUB ACTIONS)
   Push dan pull request ke main menjalankan lint, test, dan build.
   Artifact dist disimpan 7 hari.
 - CD: .github/workflows/deploy.yml
-  Setelah CI sukses di main, build di-deploy ke GitHub Pages.
+  Setelah CI sukses di main, build dipublikasikan ke branch gh-pages.
   URL: https://ach-santosi.github.io/CloudNote-V2/
-- Aktifkan sekali: Settings → Pages → Build and deployment → Source: GitHub Actions.
-- Produksi Vercel tetap terpisah dan tidak diubah workflow ini.
+- Aktifkan sekali: Settings → Pages → Build and deployment →
+  Deploy from a branch → Branch: gh-pages, Folder: / (root).
+- Produksi Vercel (https://cloudnote-refactor.vercel.app) tidak diubah.
 - Agar login/sync hidup di Pages, isi repository secrets:
     VITE_SUPABASE_URL
     VITE_SUPABASE_ANON_KEY
