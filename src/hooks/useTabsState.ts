@@ -111,7 +111,7 @@ export function useTabsState(storageScope = 'guest') {
     setActiveTabId(nextActiveId);
     setDirtyIds([]);
     setPendingDeletesList(nextPendingDeletes);
-  }, [scopedKey]);
+  }, [scopedKey, storageScope]);
 
   useEffect(() => {
     if (skipNextTabsSyncRef.current) {
