@@ -116,7 +116,7 @@ export function Toolbar({
           type="button"
           onClick={onSaveDirect}
           data-on={activeTabIsDirectFile ? 'true' : 'false'}
-          className="icon-btn"
+          className="icon-btn hidden md:inline-flex"
           title="Simpan"
         >
           <Save className="h-4 w-4" strokeWidth={1.5} />
@@ -169,6 +169,9 @@ export function Toolbar({
           <div className="absolute left-0 top-10 z-40 w-48 rounded-lg border border-slate-200/90 bg-white p-1.5 text-sm shadow-xl shadow-black/10 dark:border-white/[0.09] dark:bg-[#171b22] dark:shadow-black/30">
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onUndo(); closeMore(); }}>Undo</button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onRedo(); closeMore(); }}>Redo</button>
+            {canUseDirectFile && (
+              <button type="button" className="btn-quiet w-full text-left" onClick={() => { onSaveDirect(); closeMore(); }}>Simpan</button>
+            )}
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onExportFile(); closeMore(); }}>Unduh</button>
             {canShareFile && (
               <button type="button" className="btn-quiet w-full text-left" onClick={() => { onShareFile(); closeMore(); }}>Bagikan</button>
@@ -178,6 +181,10 @@ export function Toolbar({
             </button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onTransformCase('lower'); closeMore(); }}>huruf kecil</button>
             <button type="button" className="btn-quiet w-full text-left" onClick={() => { onTransformCase('upper'); closeMore(); }}>HURUF BESAR</button>
+            <button type="button" className="btn-quiet w-full text-left" onClick={() => { onOpenTrash(); closeMore(); }}>Sampah</button>
+            <button type="button" className="btn-quiet w-full text-left" onClick={() => { onToggleTheme(); closeMore(); }}>
+              {theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+            </button>
             {userEmail && (
               <button type="button" className="btn-quiet w-full text-left" onClick={() => { onLogout(); closeMore(); }}>Keluar</button>
             )}
@@ -195,13 +202,13 @@ export function Toolbar({
       )}
 
       <div className="ml-auto flex items-center">
-        <button type="button" onClick={onOpenTrash} className="icon-btn relative" title="Sampah">
+        <button type="button" onClick={onOpenTrash} className="icon-btn relative hidden md:inline-flex" title="Sampah">
           <Trash2 className="h-4 w-4" strokeWidth={1.5} />
           {trashCount > 0 && (
             <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[#1c1c1a] dark:bg-[#f3f3ef]" />
           )}
         </button>
-        <button type="button" onClick={onToggleTheme} className="icon-btn" title="Ganti tema">
+        <button type="button" onClick={onToggleTheme} className="icon-btn hidden md:inline-flex" title="Ganti tema">
           {theme === 'dark' ? (
             <Sun className="h-4 w-4" strokeWidth={1.5} />
           ) : (
