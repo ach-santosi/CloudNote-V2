@@ -14,6 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
   MoreHorizontal,
+  Trash2,
 } from 'lucide-react';
 import type { ThemeMode } from '../types';
 
@@ -41,6 +42,8 @@ interface ToolbarProps {
   onSaveDirect?: () => void;
   canShareFile?: boolean;
   onShareFile?: () => void;
+  trashCount?: number;
+  onOpenTrash?: () => void;
 }
 
 export function Toolbar({
@@ -67,6 +70,8 @@ export function Toolbar({
   onSaveDirect = () => {},
   canShareFile = false,
   onShareFile = () => {},
+  trashCount = 0,
+  onOpenTrash = () => {},
 }: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -189,7 +194,7 @@ export function Toolbar({
         </button>
       )}
 
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto flex items-center">\n        <button type="button" onClick={onOpenTrash} className="icon-btn relative" title="Tempat sampah" aria-label="Tempat sampah">\n          <Trash2 className="h-4 w-4" strokeWidth={1.7} />\n          {trashCount > 0 && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-blue-500" />}\n        </button>
         <button type="button" onClick={onOpenTrash} className="icon-btn relative" title="Sampah">
           <Trash2 className="h-4 w-4" strokeWidth={1.5} />
           {trashCount > 0 && (
