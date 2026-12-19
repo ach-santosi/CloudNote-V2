@@ -13,11 +13,20 @@ export default defineConfig({
             return 'codemirror-languages';
           }
 
-          if (
-            id.includes('/node_modules/@codemirror/') ||
-            id.includes('/node_modules/@lezer/')
-          ) {
-            return 'codemirror-core';
+          if (id.includes('/node_modules/@codemirror/view/')) {
+            return 'codemirror-view';
+          }
+
+          if (id.includes('/node_modules/@codemirror/state/')) {
+            return 'codemirror-state';
+          }
+
+          if (id.includes('/node_modules/@lezer/')) {
+            return 'lezer';
+          }
+
+          if (id.includes('/node_modules/@codemirror/')) {
+            return 'codemirror-extensions';
           }
 
           if (id.includes('/node_modules/@uiw/')) {
