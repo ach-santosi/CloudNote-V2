@@ -66,6 +66,8 @@ export function useTabsState(storageScope = 'guest') {
   const tabsRef = useRef<NoteTab[]>(tabs);
   const storageScopeRef = useRef(storageScope);
   const skipNextPersistRef = useRef(false);
+  const skipNextTabsSyncRef = useRef(false);
+  const skipNextActiveSyncRef = useRef(false);
   const skipNextActivePersistRef = useRef(false);
 
   const activeTab = useMemo(
@@ -95,6 +97,8 @@ export function useTabsState(storageScope = 'guest') {
     pendingDeletesRef.current = new Set(nextPendingDeletes);
     manualLangRef.current = readManualLanguages(scopedKey(MANUAL_LANG_KEY));
     skipNextPersistRef.current = true;
+    skipNextTabsSyncRef.current = true;
+    skipNextActiveSyncRef.current = true;
     skipNextActivePersistRef.current = true;
 
     setTabs(nextTabs);
@@ -104,10 +108,18 @@ export function useTabsState(storageScope = 'guest') {
   }, [storageScope]);
 
   useEffect(() => {
+    if (skipNextTabsSyncRef.current) {
+      skipNextTabsSyncRef.current = false;
+      return;
+    }
     tabsRef.current = tabs;
   }, [tabs]);
 
   useEffect(() => {
+    if (skipNextActiveSyncRef.current) {
+      skipNextActiveSyncRef.current = false;
+      return;
+    }
     if (activeTab && activeTab.id !== activeTabId) {
       setActiveTabId(activeTab.id);
     }
