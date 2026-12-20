@@ -28,6 +28,7 @@ export default function DesignPrototype() {
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
   const [mode, setMode] = useState<'note' | 'split' | 'code'>('split');
+  const [noteMode, setNoteMode] = useState<'rich' | 'markdown' | 'plain'>('rich');
   const [codeDraft, setCodeDraft] = useState(initialNotes[2].content);
   const active = notes.find(n => n.id === activeId) ?? notes[0];
   const visibleNotes = sidebarView === 'starred' ? notes.filter(n => starredIds.includes(n.id)) : sidebarView === 'scratch' ? notes.filter(n => n.language === 'TypeScript') : notes;
@@ -63,14 +64,16 @@ export default function DesignPrototype() {
 
   return (
     <div className={'studio-root ' + (dark ? 'studio-dark' : 'studio-light')}>
-      <header className="studio-top">
-        <div className="studio-identity"><span className="studio-mark"><AlignLeft size={17}/></span><span>cloudnote</span><i>WORKSPACE</i></div>
-        <div className="studio-top-center"><span className="studio-live-dot"/><span>Personal space</span><ChevronRight size={12}/><b>{active.title}</b></div>
-        <div className="studio-top-actions">
-          <span className={'studio-save ' + (active.dirty ? 'pending' : '')}><i/>{active.dirty ? 'Unsaved' : 'Up to date'}</span>
-          <button className="studio-icon-button" onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun size={16}/> : <Moon size={16}/>}</button>
-          <button className="studio-icon-button" onClick={openSearch} aria-label="Search"><Search size={16}/></button>
-          <button className="studio-create" onClick={addNote}><Plus size={15}/><span>New note</span></button>
+      <header className="stitch-editor-header">
+        <div className="stitch-open-tabs" role="tablist" aria-label="Open files">
+          <button className="stitch-tab active" role="tab" aria-selected="true"><FileText size={13}/><span>{active.title}</span>{active.dirty && <i/>}<X size={12}/></button>
+          <button className="stitch-tab" role="tab" aria-selected="false" onClick={() => setMode('code')}><Code2 size={13}/><span>Code Editor</span></button>
+        </div>
+        <div className="stitch-header-actions">
+          <div className="stitch-layout-toggle" aria-label="Workspace layout">{(['note','split','code'] as const).map(value => <button key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value === 'note' ? 'Note' : value === 'split' ? 'Split' : 'Code'}</button>)}</div>
+          <span className="stitch-sync-pill"><i/>Local Preview</span>
+          <button className="stitch-header-button" onClick={save}><Check size={13}/>Save</button>
+          <button className="stitch-avatar" aria-label="Account">CN</button>
         </div>
       </header>
 
@@ -125,42 +128,23 @@ export default function DesignPrototype() {
         </aside>}
         {!drawerOpen && <button className="studio-stage-menu stitch-sidebar-open" onClick={() => setDrawerOpen(true)} aria-label="Open navigation"><Menu size={16}/></button>}
 
-        <main className="studio-stage">
-          <div className="studio-stage-tools">
-            <div className="studio-stage-left">
-              {!drawerOpen && <button className="studio-stage-menu" onClick={() => setDrawerOpen(true)} aria-label="Open library"><Menu size={16}/></button>}
-              <span className="studio-context-label">DOCUMENT <i>/</i> {active.language.toUpperCase()}</span>
-            </div>
-            <div className="studio-stage-right">
-              <div className="studio-mode-control" aria-label="Editor mode">{(['note','split','code'] as const).map(value => <button key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value === 'note' ? 'Note' : value === 'split' ? 'Split' : 'Code'}</button>)}</div>
-              <button className="studio-stage-menu" onClick={duplicate} title="Duplicate note"><FilePlus2 size={15}/></button>
-              <button className="studio-stage-menu" onClick={exportText} title="Export note"><ArrowDownToLine size={15}/></button>
-              <button className="studio-stage-menu" onClick={remove} title="Move to recently deleted"><Trash2 size={15}/></button>
-            </div>
-          </div>
-
-          <section className={"studio-workspace " + (mode === "split" ? "is-split" : mode === "code" ? "is-code" : "is-note")}>
-            {(mode === "note" || mode === "split") && <div className="studio-pane studio-note-pane">
-              <div className="studio-pane-head"><div><span className="studio-pane-icon"><FileText size={14}/></span><b>Notepad</b><small>Rich Text · Markdown · Plain Text</small></div><span className="studio-pane-status">DOCUMENT</span></div>
-              <div className="studio-editor-inner">
-                <div className="studio-editor-kicker"><span className="studio-kicker-line"/><span>WORKING DOCUMENT</span><span className="studio-kicker-id">CN — {String(active.id).padStart(3, "0")}</span></div>
-                <input className="studio-title" aria-label="Document title" value={active.title} onChange={e => update("title", e.target.value)} placeholder="Untitled note"/>
-                <div className="studio-editor-rule"/>
-                <textarea className="studio-content" aria-label="Notepad editor" spellCheck value={active.content} onChange={e => update("content", e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); openSearch(); } }} placeholder="Begin anywhere. Your thoughts can take shape here…"/>
-                <div className="studio-editor-end"><span>END OF DOCUMENT</span><span>{active.content.split("\n").length} LINES</span></div>
-              </div>
-            </div>}
-            {(mode === "code" || mode === "split") && <div className="studio-pane studio-code-pane">
-              <div className="studio-pane-head"><div><span className="studio-pane-icon code"><Code2 size={14}/></span><b>Code Editor</b><small>TypeScript</small></div><span className="studio-pane-status">SOURCE</span></div>
-              <div className="studio-code-toolbar"><span>TS</span><span>TypeScript</span><button onClick={() => setCodeDraft(value => value.split("\n").map(line => line.trimEnd()).join("\n"))}>Format</button></div>
-              <textarea className="studio-content content-code studio-code-input" aria-label="Code editor" spellCheck={false} value={codeDraft} onChange={e => setCodeDraft(e.target.value)} placeholder="Write code here…"/>
-              <div className="studio-editor-end studio-code-end"><span>CODE WORKSPACE</span><span>{codeDraft.split("\n").length} LINES</span></div>
-            </div>}
+        <main className="studio-stage stitch-main">
+          <div className="stitch-utility-bar"><div className="stitch-utility-actions">
+            <button title="New File" onClick={addNote}><FilePlus2 size={15}/></button><button title="Open Local File" onClick={() => notify('Local file picker is not connected in this preview.')}><FolderOpen size={15}/></button><button title="Save" onClick={save}><Check size={15}/></button><span/>
+            <button title="Version History" onClick={() => notify('Version history is not part of this prototype yet.')}><Clock3 size={15}/></button><button title="Find and Replace" onClick={openSearch}><Search size={15}/><kbd>Ctrl+F</kbd></button><span/><button className="tool-selected" title="Word Wrap"><AlignLeft size={15}/></button><button title="Code Folding" onClick={() => notify('Code folding requires the code editor engine.')}><ChevronDown size={15}/></button>
+          </div><div className="stitch-uri">cloud://personal/{active.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')}</div></div>
+          <section className={'stitch-workspace ' + (mode === 'split' ? 'is-split' : mode === 'code' ? 'is-code' : 'is-note')}>
+            {(mode === 'note' || mode === 'split') && <section className="stitch-note-pane">
+              <div className="stitch-pane-header"><span>NOTEPAD</span><div className="stitch-note-modes">{(['rich','markdown','plain'] as const).map(value => <button key={value} className={noteMode === value ? 'selected' : ''} onClick={() => setNoteMode(value)}>{value === 'rich' ? 'Rich Text' : value === 'markdown' ? 'Markdown' : 'Plain Text'}</button>)}</div></div>
+              {noteMode !== 'plain' && <div className="stitch-format-toolbar"><button onClick={() => update('content','# '+active.content)}>H1</button><button onClick={() => update('content','## '+active.content)}>H2</button><i/><button onClick={() => update('content','**'+active.content+'**')}><b>B</b></button><button onClick={() => update('content','*'+active.content+'*')}><em>I</em></button><button onClick={() => update('content','__'+active.content+'__')}><u>U</u></button><i/><button onClick={() => update('content',active.content+'\n- [ ] ')}><Check size={14}/></button><button onClick={() => update('content',active.content+'\n- ')}>•</button><button onClick={() => update('content',active.content+'\n> ')}>▤</button><button onClick={() => update('content',active.content+'\n[link](url)')}>↗</button></div>}
+              <div className={'stitch-note-canvas ' + (noteMode !== 'rich' ? 'monospace' : '')}><input className="stitch-document-title" aria-label="Document title" value={active.title} onChange={e => update('title',e.target.value)} placeholder="Untitled document"/><textarea aria-label="Notepad editor" spellCheck={noteMode === 'rich'} value={active.content} onChange={e => update('content',e.target.value)} placeholder="Start writing..."/></div>
+            </section>}
+            {(mode === 'code' || mode === 'split') && <section className="stitch-code-pane">
+              <div className="stitch-pane-header"><span>CODE EDITOR</span><div className="stitch-code-actions"><button onClick={() => notify('Language selector is ready for editor integration.')}>TypeScript <ChevronDown size={12}/></button><button onClick={() => setCodeDraft(value => value.split('\n').map(line => line.trimEnd()).join('\n'))}>Format</button></div></div>
+              <div className="stitch-code-canvas"><div className="stitch-line-numbers">{codeDraft.split('\n').map((_,i)=><span key={i}>{i+1}</span>)}</div><textarea aria-label="Code editor" spellCheck={false} value={codeDraft} onChange={e => setCodeDraft(e.target.value)} placeholder="// Write code here..."/></div>
+            </section>}
           </section>
-          <footer className="studio-status">
-            <div><span className="studio-status-led"/>LOCAL PREVIEW <span className="studio-status-divider">/</span> PRIVATE WORKSPACE</div>
-            <div><span>{mode === 'code' ? 'CODE EDITING' : mode === 'split' ? 'SPLIT WORKSPACE' : 'FOCUSED EDITING'}</span><span>UTF—8</span><span>{active.content.length + (mode === 'note' ? 0 : codeDraft.length)} CHARS</span><span><Command size={11}/> S TO SAVE</span></div>
-          </footer>
+          <footer className="stitch-status-bar"><div><i/>Source: Local Preview <span>|</span> Note: {noteMode === 'rich' ? 'Rich Text' : noteMode === 'markdown' ? 'Markdown' : 'Plain Text'} <span>|</span> Code: TypeScript</div><div>length: {active.content.length.toLocaleString()} <span>|</span> lines: {active.content.split('\n').length} <span>|</span> UTF-8</div></footer>
         </main>
       </div>
 
