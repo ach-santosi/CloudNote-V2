@@ -25,10 +25,9 @@ export default function DesignPrototype() {
   const [trashOpen, setTrashOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
-  const [mode, setMode] = useState<'auto' | 'writing' | 'code' | 'plain'>('auto');
+  const [mode, setMode] = useState<'note' | 'split' | 'code'>('split');
+  const [codeDraft, setCodeDraft] = useState(initialNotes[2].content);
   const active = notes.find(n => n.id === activeId) ?? notes[0];
-  const detected = /^(typescript|javascript|tsx|jsx|python|java|c\+\+|c#|go|rust|sql|html|css|json|bash|shell)$/i.test(active.language) ? 'code' : active.language.toLowerCase() === 'markdown' ? 'writing' : 'plain';
-  const effective = mode === 'auto' ? detected : mode;
   const matches = useMemo(() => notes.filter(n => (n.title + n.content).toLowerCase().includes(query.toLowerCase())), [notes, query]);
   const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2100); };
   const addNote = () => {
@@ -104,26 +103,34 @@ export default function DesignPrototype() {
               <span className="studio-context-label">DOCUMENT <i>/</i> {active.language.toUpperCase()}</span>
             </div>
             <div className="studio-stage-right">
-              <div className="studio-mode-control" aria-label="Editor mode">{(['auto','writing','code','plain'] as const).map(value => <button key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value === 'auto' ? 'Auto' : value === 'writing' ? 'Write' : value === 'code' ? 'Code' : 'Text'}</button>)}</div>
+              <div className="studio-mode-control" aria-label="Editor mode">{(['note','split','code'] as const).map(value => <button key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value === 'note' ? 'Note' : value === 'split' ? 'Split' : 'Code'}</button>)}</div>
               <button className="studio-stage-menu" onClick={duplicate} title="Duplicate note"><FilePlus2 size={15}/></button>
               <button className="studio-stage-menu" onClick={exportText} title="Export note"><ArrowDownToLine size={15}/></button>
               <button className="studio-stage-menu" onClick={remove} title="Move to recently deleted"><Trash2 size={15}/></button>
             </div>
           </div>
 
-          <section className="studio-editor">
-            <div className="studio-editor-inner">
-              <div className="studio-editor-kicker"><span className="studio-kicker-line"/><span>{effective === 'code' ? 'SOURCE FILE' : 'WORKING DOCUMENT'}</span><span className="studio-kicker-id">CN — {String(active.id).padStart(3, '0')}</span></div>
-              <input className="studio-title" aria-label="Document title" value={active.title} onChange={e => update('title', e.target.value)} placeholder="Untitled note"/>
-              <div className="studio-editor-rule"/>
-              <textarea className={'studio-content ' + (effective === 'code' ? 'content-code' : '')} aria-label="Document editor" spellCheck={effective !== 'code'} value={active.content} onChange={e => update('content', e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); openSearch(); } }} placeholder={effective === 'code' ? 'Start writing code…' : 'Begin anywhere. Your thoughts can take shape here…'}/>
-              <div className="studio-editor-end"><span>END OF DOCUMENT</span><span>{active.content.split('\n').length} LINES</span></div>
-            </div>
+          <section className={"studio-workspace " + (mode === "split" ? "is-split" : mode === "code" ? "is-code" : "is-note")}>
+            {(mode === "note" || mode === "split") && <div className="studio-pane studio-note-pane">
+              <div className="studio-pane-head"><div><span className="studio-pane-icon"><FileText size={14}/></span><b>Notepad</b><small>Rich Text · Markdown · Plain Text</small></div><span className="studio-pane-status">DOCUMENT</span></div>
+              <div className="studio-editor-inner">
+                <div className="studio-editor-kicker"><span className="studio-kicker-line"/><span>WORKING DOCUMENT</span><span className="studio-kicker-id">CN — {String(active.id).padStart(3, "0")}</span></div>
+                <input className="studio-title" aria-label="Document title" value={active.title} onChange={e => update("title", e.target.value)} placeholder="Untitled note"/>
+                <div className="studio-editor-rule"/>
+                <textarea className="studio-content" aria-label="Notepad editor" spellCheck value={active.content} onChange={e => update("content", e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); openSearch(); } }} placeholder="Begin anywhere. Your thoughts can take shape here…"/>
+                <div className="studio-editor-end"><span>END OF DOCUMENT</span><span>{active.content.split("\n").length} LINES</span></div>
+              </div>
+            </div>}
+            {(mode === "code" || mode === "split") && <div className="studio-pane studio-code-pane">
+              <div className="studio-pane-head"><div><span className="studio-pane-icon code"><Code2 size={14}/></span><b>Code Editor</b><small>TypeScript</small></div><span className="studio-pane-status">SOURCE</span></div>
+              <div className="studio-code-toolbar"><span>TS</span><span>TypeScript</span><button onClick={() => setCodeDraft(value => value.split("\n").map(line => line.trimEnd()).join("\n"))}>Format</button></div>
+              <textarea className="studio-content content-code studio-code-input" aria-label="Code editor" spellCheck={false} value={codeDraft} onChange={e => setCodeDraft(e.target.value)} placeholder="Write code here…"/>
+              <div className="studio-editor-end studio-code-end"><span>CODE WORKSPACE</span><span>{codeDraft.split("\n").length} LINES</span></div>
+            </div>}
           </section>
-
           <footer className="studio-status">
             <div><span className="studio-status-led"/>LOCAL PREVIEW <span className="studio-status-divider">/</span> PRIVATE WORKSPACE</div>
-            <div><span>{effective === 'code' ? 'INDENT 2' : 'FOCUSED EDITING'}</span><span>UTF—8</span><span>{active.content.length} CHARS</span><span><Command size={11}/> S TO SAVE</span></div>
+            <div><span>{mode === 'code' ? 'CODE EDITING' : mode === 'split' ? 'SPLIT WORKSPACE' : 'FOCUSED EDITING'}</span><span>UTF—8</span><span>{active.content.length + (mode === 'note' ? 0 : codeDraft.length)} CHARS</span><span><Command size={11}/> S TO SAVE</span></div>
           </footer>
         </main>
       </div>
