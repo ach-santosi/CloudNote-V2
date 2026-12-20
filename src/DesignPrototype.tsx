@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
-  AlignLeft, Archive, ArrowDownToLine, Check, ChevronRight, Code2,
-  Command, FilePlus2, FileText, Folder, Layers, Menu, Moon,
-  MoreHorizontal, Plus, Search, Settings2, Sun, Trash2, X,
+  AlignLeft, Archive, ArrowDownToLine, Check, ChevronDown, ChevronRight, Clock3, Cloud, Code2,
+  Command, FilePlus2, FileText, Folder, FolderOpen, HardDrive, Laptop, Layers, Menu, Moon,
+  MoreHorizontal, Plus, Search, Settings2, Star, Sun, Trash2, X,
 } from 'lucide-react';
 import './design-prototype.css';
 
@@ -21,6 +21,8 @@ export default function DesignPrototype() {
   const [activeId, setActiveId] = useState(1);
   const [dark, setDark] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const [sidebarView, setSidebarView] = useState<'all' | 'recent' | 'starred' | 'project' | 'local' | 'scratch'>('all');
+  const [starredIds, setStarredIds] = useState<number[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -28,6 +30,7 @@ export default function DesignPrototype() {
   const [mode, setMode] = useState<'note' | 'split' | 'code'>('split');
   const [codeDraft, setCodeDraft] = useState(initialNotes[2].content);
   const active = notes.find(n => n.id === activeId) ?? notes[0];
+  const visibleNotes = sidebarView === 'starred' ? notes.filter(n => starredIds.includes(n.id)) : sidebarView === 'scratch' ? notes.filter(n => n.language === 'TypeScript') : notes;
   const matches = useMemo(() => notes.filter(n => (n.title + n.content).toLowerCase().includes(query.toLowerCase())), [notes, query]);
   const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2100); };
   const addNote = () => {
@@ -72,29 +75,55 @@ export default function DesignPrototype() {
       </header>
 
       <div className="studio-body">
-        <nav className="studio-rail" aria-label="Main navigation">
-          <button className="studio-rail-active" title="Notes" onClick={() => setDrawerOpen(true)}><Layers size={17}/></button>
-          <button title="Search" onClick={openSearch}><Search size={17}/></button>
-          <button title="Recently deleted" onClick={() => setTrashOpen(true)}><Trash2 size={17}/></button>
-          <span className="studio-rail-spacer"/>
-          <button title="Preferences" onClick={() => notify('Preferences are in the main app')}><Settings2 size={17}/></button>
-          <span className="studio-rail-avatar">C</span>
-        </nav>
-
-        {drawerOpen && <aside className="studio-library">
-          <div className="studio-library-head"><div><span>YOUR SPACE</span><strong>Library</strong></div><button onClick={() => setDrawerOpen(false)} aria-label="Close library"><Menu size={16}/></button></div>
-          <button className="studio-library-search" onClick={openSearch}><Search size={14}/><span>Find anything</span><kbd>⌘ K</kbd></button>
-          <div className="studio-library-group"><div className="studio-group-title">COLLECTIONS <button onClick={() => notify('Collection creation is a prototype interaction')}><Plus size={13}/></button></div>
-            {collections.map((name, i) => <button key={name} className="studio-collection" onClick={() => notify(name + ' collection')}><Folder size={14}/><span>{name}</span><i className={'collection-tone tone-' + i}/></button>)}
+        {drawerOpen && <aside className="studio-library stitch-sidebar">
+          <div className="stitch-brand">
+            <div className="stitch-brand-mark"><Cloud size={17}/></div>
+            <strong>Cloud Note</strong>
+            <button aria-label="Workspace options" onClick={() => notify('Workspace options')}><ChevronDown size={15}/></button>
           </div>
-          <div className="studio-library-group studio-document-group"><div className="studio-group-title">DOCUMENTS <span>{notes.length}</span></div>
-            {notes.map(note => <button key={note.id} className={'studio-document ' + (activeId === note.id ? 'chosen' : '')} onClick={() => setActiveId(note.id)}>
-              <span className="studio-document-type">{note.language === 'TypeScript' ? <Code2 size={14}/> : <FileText size={14}/>}</span>
-              <span className="studio-document-name">{note.title}</span>{note.dirty && <i/>}
-            </button>)}
+          <div className="stitch-quick-nav" aria-label="Quick navigation">
+            <button className={sidebarView === 'all' ? 'active' : ''} onClick={() => setSidebarView('all')}><FolderOpen size={16}/><span>All Files</span></button>
+            <button className={sidebarView === 'recent' ? 'active' : ''} onClick={() => setSidebarView('recent')}><Clock3 size={16}/><span>Recent</span></button>
+            <button className={sidebarView === 'starred' ? 'active' : ''} onClick={() => setSidebarView('starred')}><Star size={16}/><span>Starred</span></button>
+            <button onClick={() => setTrashOpen(true)}><Trash2 size={16}/><span>Trash</span></button>
           </div>
-          <div className="studio-library-foot"><span className="studio-foot-avatar">C</span><span><b>CloudNote preview</b><small>Local workspace</small></span><MoreHorizontal size={16}/></div>
+          <div className="stitch-sidebar-scroll">
+            <section className="stitch-nav-group">
+              <div className="stitch-nav-heading">CLOUD NOTE SYNC</div>
+              <button onClick={() => setSidebarView('all')}><Cloud size={15}/><span>Personal Workspace</span></button>
+              <button onClick={() => { setSidebarView('project'); notify('Project Docs workspace'); }}><FileText size={15}/><span>Project Docs</span></button>
+            </section>
+            <section className="stitch-nav-group">
+              <div className="stitch-nav-heading">CONNECTED DRIVES</div>
+              <button onClick={() => notify('Google Drive integration is not connected yet.')}><HardDrive size={15}/><span>Google Drive</span><i className="stitch-drive-off"/></button>
+              <button onClick={() => notify('OneDrive integration is not connected yet.')}><Cloud size={15}/><span>OneDrive</span><i className="stitch-drive-off"/></button>
+              <button className="stitch-connect" onClick={() => notify('Cloud drive connection is planned for a future integration.')}><Plus size={14}/><span>Connect Drive</span></button>
+            </section>
+            <section className="stitch-nav-group">
+              <div className="stitch-nav-heading">LOCAL DEVICE</div>
+              <button onClick={() => { setSidebarView('local'); notify('Files opened in this preview are shown in the document list.'); }}><Laptop size={15}/><span>Opened Local Files</span></button>
+              <button onClick={() => setSidebarView('scratch')}><Code2 size={15}/><span>Local Scratchpads</span></button>
+              <button className="stitch-open-local" onClick={() => notify('Open Local File is available in the main CloudNote app.')}><FolderOpen size={14}/><span>Open File from Device...</span></button>
+            </section>
+            <section className="stitch-nav-group stitch-documents">
+              <div className="stitch-nav-heading">{sidebarView === 'starred' ? 'STARRED FILES' : sidebarView === 'recent' ? 'RECENT FILES' : sidebarView === 'scratch' ? 'LOCAL SCRATCHPADS' : sidebarView === 'local' ? 'OPENED LOCAL FILES' : sidebarView === 'project' ? 'PROJECT DOCS' : 'YOUR DOCUMENTS'} <span>{visibleNotes.length}</span></div>
+              {visibleNotes.map(note => <div className={'stitch-document ' + (activeId === note.id ? 'chosen' : '')} key={note.id}>
+                <button className="stitch-document-open" onClick={() => setActiveId(note.id)}>
+                  {note.language === 'TypeScript' ? <Code2 size={14}/> : <FileText size={14}/>}
+                  <span>{note.title}</span>{note.dirty && <i/>}
+                </button>
+                <button className={'stitch-star ' + (starredIds.includes(note.id) ? 'is-starred' : '')} aria-label={starredIds.includes(note.id) ? 'Remove from Starred' : 'Add to Starred'} onClick={() => setStarredIds(ids => ids.includes(note.id) ? ids.filter(id => id !== note.id) : [...ids, note.id])}><Star size={12} fill={starredIds.includes(note.id) ? 'currentColor' : 'none'}/></button>
+              </div>)}
+              {visibleNotes.length === 0 && <div className="stitch-empty">{sidebarView === 'starred' ? 'No starred files yet.' : 'No files in this view.'}</div>}
+            </section>
+          </div>
+          <div className="stitch-storage">
+            <div><span>PREVIEW WORKSPACE</span><b>Local prototype data</b></div>
+            <div className="stitch-storage-track"><i/></div>
+            <small><span/>Cloud sync status is managed by the main app</small>
+          </div>
         </aside>}
+        {!drawerOpen && <button className="studio-stage-menu stitch-sidebar-open" onClick={() => setDrawerOpen(true)} aria-label="Open navigation"><Menu size={16}/></button>}
 
         <main className="studio-stage">
           <div className="studio-stage-tools">
